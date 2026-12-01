@@ -82,7 +82,7 @@ begin
   end if;
   begin
     v_birth_date := nullif(new.raw_user_meta_data ->> 'birth_date', '')::date;
-  exception when invalid_datetime_format or datetime_field_overflow then
+  exception when others then
     v_birth_date := null;
   end;
   insert into public.profiles (id, role, status, full_name, email, phone, document, rg, birth_date, donor_kind, postal_code, address)

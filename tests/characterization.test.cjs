@@ -1408,8 +1408,11 @@ test("servidor: CPF/CNPJ validado e único (migration 20261201130000)", () => {
   const handle = sql.slice(sql.indexOf("function public.handle_new_user()"), sql.indexOf("function public.complete_profile("));
   assert.match(handle, /security definer set search_path = ''/);
   assert.match(handle, /not public\.is_valid_cpf_cnpj\(v_document\) then\s+v_document := null;/);
-  assert.match(handle, /exception when invalid_datetime_format or datetime_field_overflow then\s+v_birth_date := null;/);
-  assert.doesNotMatch(handle, /'birth_date', ''\)::date,/);
+  // Qualquer erro do ::date (formato, fuso, intervalo) vira null, sem derrubar o cadastro.
+  assert.match(
+    handle,
+    /begin\s+v_birth_date := nullif\(new\.raw_user_meta_data ->> 'birth_date', ''\)::date;\s+exception when others then\s+v_birth_date := null;\s+end;/,
+  );
   // Completar cadastro: recusa documento inválido ou repetido com BUSINESS_RULE.
   const complete = sql.slice(sql.indexOf("function public.complete_profile("));
   assert.match(complete, /security definer\s+set search_path = ''/);
