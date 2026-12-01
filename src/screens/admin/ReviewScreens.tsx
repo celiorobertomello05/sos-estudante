@@ -99,9 +99,9 @@ function CollectorReviewCard({ review }: { review: PendingCollectorReview }) {
 
   const decide = (decision: "approve" | "reject") =>
     Alert.alert(
-      decision === "approve" ? "Aprovar coletor?" : "Recusar cadastro?",
+      decision === "approve" ? "Aprovar voluntário?" : "Recusar cadastro?",
       decision === "approve"
-        ? `${review.fullName} terá acesso à triagem, ao estoque, às entregas e aos documentos em revisão.`
+        ? `${review.fullName} terá acesso à triagem, ao estoque e às entregas.`
         : "A conta ficará bloqueada para as ações da equipe.",
       [
         { text: "Cancelar", style: "cancel" },
@@ -172,7 +172,7 @@ export function ReviewsScreen() {
         onChange={setTab}
         options={[
           { value: "enrollments", label: "Matrículas", count: enrollments.length },
-          { value: "collectors", label: "Coletores", count: collectors.length },
+          { value: "collectors", label: "Voluntários", count: collectors.length },
         ]}
         value={tab}
       />
@@ -182,7 +182,7 @@ export function ReviewsScreen() {
         <EmptyState body="Nenhuma matrícula aguardando validação." icon="school-outline" title="Tudo em dia" />
       ) : null}
       {!loading && tab === "collectors" && collectors.length === 0 ? (
-        <EmptyState body="Nenhum cadastro de coletor aguardando aprovação." icon="people-outline" title="Tudo em dia" />
+        <EmptyState body="Nenhum cadastro de voluntário aguardando aprovação." icon="people-outline" title="Tudo em dia" />
       ) : null}
       {tab === "enrollments"
         ? enrollments.map((review) => <EnrollmentReviewCard key={review.enrollmentId} review={review} />)

@@ -23,10 +23,16 @@ export const ACCOUNT_DOCUMENTS: Record<UserRole, AccountDocument[]> = {
     { key: "cnh-categoria-b", label: "CNH categoria B" },
     { key: "comprovante-vinculo", label: "Comprovante de vínculo com a instituição" },
   ],
+  admin: [photoId],
 };
 
-export function accountDocumentPath(userId: string, key: AccountDocumentKey) {
-  return `${userId}/${key}.jpg`;
+/**
+ * Caminho do arquivo. Com `stamp` (ex.: Date.now()) o nome é único por envio,
+ * `<uid>/<stamp>-<chave>.jpg`, e o reenvio não colide com o arquivo anterior
+ * (o storage recusa sobrescrever documentos).
+ */
+export function accountDocumentPath(userId: string, key: AccountDocumentKey, stamp?: number) {
+  return stamp === undefined ? `${userId}/${key}.jpg` : `${userId}/${stamp}-${key}.jpg`;
 }
 
 /** Chaves já enviadas, a partir dos nomes de arquivo da pasta do usuário. */

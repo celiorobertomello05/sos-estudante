@@ -1,18 +1,20 @@
 import { useState } from "react";
-import { Alert, Pressable } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Alert } from "react-native";
 import Screen from "../../components/Screen";
-import { Button, Card, Chips, Field, Notice, OptionCard, Row, Txt } from "../../components/ui";
+import { TermsCheckbox } from "../../components/TermsCheckbox";
+import { Button, Chips, Field, Notice, OptionCard, Txt } from "../../components/ui";
 import { ACCOUNT_DOCUMENTS } from "../../domain/documents";
 import type { AccountDocumentKey } from "../../domain/documents";
 import type { DonorKind } from "../../domain/models";
+import { validateProfileForm } from "../../domain/profileForm";
+import type { ProfileFormField } from "../../domain/profileForm";
 import { useNav } from "../../navigation/Navigator";
 import { useApp } from "../../store/AppStore";
 import { colors } from "../../theme";
 import { maskCep, maskCnpj, maskCpf, maskDate, maskPhoneInput } from "../../utils/format";
 import { chooseImage } from "../../utils/media";
 import { useCepAutofill } from "../../components/useCepAutofill";
-import { isValidCep, isValidCnpj, isValidCpf, isValidPhone, isValidRg, parseBirthDate } from "../../utils/validation";
+import { parseBirthDate } from "../../utils/validation";
 
 /**
  * Quem entra pelo Google só autentica: completa aqui os mesmos dados do
@@ -45,14 +47,9 @@ export function CompleteProfileScreen() {
   const cepHint = useCepAutofill(form.postalCode, form.address, set("address"));
 
   const submit = async () => {
-    const e: Record<string, string> = {};
-    if (form.fullName.trim().split(/\s+/).length < 2) e.fullName = isCompany ? "Informe a razão social." : "Informe nome e sobrenome.";
-    if (isCompany ? !isValidCnpj(form.document) : !isValidCpf(form.document)) e.document = isCompany ? "CNPJ inválido." : "CPF inválido.";
-    if (!isCompany && !isValidRg(form.rg)) e.rg = "Informe o número do RG.";
-    if (role === "student" && !parseBirthDate(form.birthDate)) e.birthDate = "Data inválida. Use DD/MM/AAAA.";
-    if (!isValidPhone(form.phone)) e.phone = "Telefone inválido.";
-    if (!isValidCep(form.postalCode)) e.postalCode = "CEP inválido.";
-    if (form.address.trim().length < 5) e.address = "Informe o endereço.";
+    const fields: ProfileFormField[] = ["fullName", "document", "rg", "phone", "postalCode", "address"];
+    if (role === "student") fields.push("birthDate");
+    const e: Record<string, string> = { ...validateProfileForm(form, { fields, isCompany }) };
     const missing = ACCOUNT_DOCUMENTS[role].filter((d) => !docs[d.key]);
     if (missing.length) e.docs = `Anexe: ${missing.map((d) => d.label).join(", ")}.`;
     if (!acceptedTerms) e.terms = "É preciso aceitar os termos para continuar.";
@@ -136,21 +133,7 @@ export function CompleteProfileScreen() {
           {errors.docs}
         </Txt>
       ) : null}
-      <Card>
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acceptedTerms }} onPress={() => setAcceptedTerms(!acceptedTerms)}>
-          <Row style={{ alignItems: "flex-start" }}>
-            <Ionicons color={acceptedTerms ? colors.brand600 : colors.ink400} name={acceptedTerms ? "checkbox" : "square-outline"} size={22} />
-            <Txt variant="small" style={{ flex: 1 }}>
-              Li e aceito os Termos de Uso e a Política de Privacidade, incluindo o tratamento dos meus dados conforme a LGPD.
-            </Txt>
-          </Row>
-        </Pressable>
-      </Card>
-      {errors.terms ? (
-        <Txt variant="small" color={colors.rose500}>
-          {errors.terms}
-        </Txt>
-      ) : null}
+      <TermsCheckbox checked={acceptedTerms} error={errors.terms} onToggle={() => setAcceptedTerms(!acceptedTerms)} />
     </Screen>
   );
 }

@@ -5,6 +5,7 @@ import PointsMap from "../../components/PointsMap";
 import Screen from "../../components/Screen";
 import { Card, Chips, EmptyState, Row, Txt } from "../../components/ui";
 import { hasStockItemAdministrativeDetails } from "../../domain/models";
+import { activePoints } from "../../domain/pointVisibility";
 import { highDemandPointIds } from "../../domain/statistics";
 import { useApp } from "../../store/AppStore";
 import { colors, spacing, tones } from "../../theme";
@@ -24,23 +25,25 @@ export function ImpactMapScreen() {
   const storage = stockDetails.length
     ? new Set(stockDetails.map((item) => item.location.split(" — ")[0])).size
     : null;
+  // O mapa mostra só pontos ativos (inativos não recebem pedidos nem doações).
+  const points = activePoints(app.points);
   const demandIds = highDemandPointIds(app.requests);
-  const demand = app.points.filter((p) => demandIds.has(p.id)).length;
+  const demand = points.filter((p) => demandIds.has(p.id)).length;
   const delivered = app.requests.filter((r) => r.status === "delivered");
   const items = delivered.reduce((s, r) => s + r.items.reduce((a, i) => a + i.quantityApproved, 0), 0);
 
   const legend: { key: Layer; label: string; value: number | string; color: string; tone: Tone }[] = [
-    { key: "points", label: "Pontos de coleta", value: app.points.length, color: colors.brand700, tone: "brand" },
+    { key: "points", label: "Pontos de coleta", value: points.length, color: colors.brand700, tone: "brand" },
     { key: "storage", label: "Centros de armazenamento", value: storage ?? "—", color: colors.trust600, tone: "trust" },
     { key: "schools", label: "Escolas atendidas", value: schools, color: colors.amber500, tone: "amber" },
     { key: "demand", label: "Regiões de alta demanda", value: demand, color: colors.rose500, tone: "rose" },
   ];
 
-  const pins = app.points
+  const pins = points
     .filter(() => layer === "all" || layer === "points")
     .map((p) => ({ id: p.id, latitude: p.latitude, longitude: p.longitude, color: colors.brand700 }))
     .concat(
-      app.points
+      points
         .filter((p) => (layer === "all" || layer === "demand") && demandIds.has(p.id))
         .map((p) => ({ id: `${p.id}-d`, latitude: p.latitude, longitude: p.longitude, color: colors.rose500 })),
     );

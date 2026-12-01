@@ -29,11 +29,11 @@ export const demoData = (role: UserRole): DataState => ({
   requests:
     role === "student"
       ? seedRequests.filter((r) => r.studentName === demoProfiles.student.fullName)
-      : role === "collector"
+      : role === "collector" || role === "admin"
         ? seedRequests
         : [],
   deliveries: seedDeliveries,
-  movements: role === "collector" ? seedMovements : [],
+  movements: role === "collector" || role === "admin" ? seedMovements : [],
   notifications: seedNotifications,
   tickets: [],
   pickupCodes: role === "student" ? { "req-0291": DEMO_PICKUP_CODE } : {},

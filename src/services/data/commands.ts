@@ -95,6 +95,10 @@ export async function openSupportTicket(subject: string, message: string) {
   return row.protocol;
 }
 
+export async function answerSupportTicket(ticketId: string, answer: string) {
+  await unwrap(requireSupabase().rpc("answer_support_ticket", { p_ticket: ticketId, p_answer: answer }));
+}
+
 export async function markNotificationsRead() {
   await unwrap(requireSupabase().from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null));
 }
@@ -206,6 +210,28 @@ export async function createCollectionPoint(input: {
       p_longitude: input.longitude,
     }),
   );
+}
+
+export async function updateCollectionPoint(
+  id: string,
+  input: { name: string; address: string; district: string; hours: string; capacity: number; latitude: number; longitude: number },
+) {
+  await unwrap(
+    requireSupabase().rpc("update_collection_point", {
+      p_id: id,
+      p_name: input.name,
+      p_address: input.address,
+      p_district: input.district,
+      p_hours: input.hours,
+      p_capacity: input.capacity,
+      p_latitude: input.latitude,
+      p_longitude: input.longitude,
+    }),
+  );
+}
+
+export async function setCollectionPointActive(id: string, active: boolean) {
+  await unwrap(requireSupabase().rpc("set_collection_point_active", { p_id: id, p_active: active }));
 }
 
 export async function expressInterest(needId: string) {

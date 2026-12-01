@@ -80,7 +80,7 @@ export function StockDetailScreen() {
         </>
       ) : isCollector ? (
         <Notice
-          body="Escola, localização, origem e recebimento exigem um endpoint interno para coletor ativo."
+          body="Escola, localização, origem e recebimento exigem um endpoint interno para voluntário ativo."
           title="Detalhes internos indisponíveis"
         />
       ) : null}

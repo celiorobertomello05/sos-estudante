@@ -1,9 +1,9 @@
 /** Conversão linha do banco → modelo do domínio. */
-import type { AppNotification, CollectionPoint, Donation, EnrollmentSubmission, ItemCategory, Profile, StockItem, StockMovement, SupportRequest, UserSettings } from "../../domain/models";
+import type { AppNotification, CollectionPoint, Donation, EnrollmentSubmission, ItemCategory, Profile, StockItem, StockMovement, SupportRequest, SupportTicket, UserSettings } from "../../domain/models";
 import { categoryLabels } from "../../domain/labels";
 import { REQUEST_STEPS } from "../../domain/rules";
 import { openNowFor } from "../../domain/schedule";
-import type { ProfileRow, EnrollmentRow, CollectionPointRow, StockItemRow, DonationRow, RequestRow, StockMovementRow, NotificationRow, SettingsRow } from "./rows";
+import type { ProfileRow, EnrollmentRow, CollectionPointRow, StockItemRow, DonationRow, RequestRow, StockMovementRow, NotificationRow, SettingsRow, TicketRow } from "./rows";
 
 export const toProfile = (r: ProfileRow & { role: Profile["role"] }): Profile => ({
   id: r.id,
@@ -46,6 +46,7 @@ export const toPoint = (r: CollectionPointRow): CollectionPoint => ({
   latitude: r.latitude,
   longitude: r.longitude,
   imageKey: r.image_key,
+  active: r.is_active,
 });
 
 export const toStock = (r: StockItemRow): StockItem => ({
@@ -123,4 +124,16 @@ export const toSettings = (r: SettingsRow): UserSettings => ({
   shareLocation: r.share_location,
   largeText: r.large_text,
   reduceMotion: r.reduce_motion,
+});
+
+export const toTicket = (r: TicketRow): SupportTicket => ({
+  id: r.id,
+  protocol: r.protocol,
+  userId: r.user_id,
+  subject: r.subject,
+  message: r.message,
+  status: r.status,
+  answer: r.answer ?? undefined,
+  answeredAt: r.answered_at ?? undefined,
+  createdAt: r.created_at,
 });

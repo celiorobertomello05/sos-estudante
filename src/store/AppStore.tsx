@@ -43,7 +43,7 @@ function useAppStoreState() {
     if (!env.demoModeEnabled) return;
     setProfile({ ...demoProfiles[role], ...overrides, role });
     setData(demoData(role));
-    setReviews(role === "collector" ? demoPendingReviews : emptyReviews);
+    setReviews(role === "admin" ? demoPendingReviews : emptyReviews);
     setAccountDocuments(["documento-com-foto"]);
     setMode("demo");
   };
@@ -83,7 +83,7 @@ function useAppStoreState() {
         if (uid) {
           await Promise.all(
             Object.entries(documents).map(([key, uri]) =>
-              uri ? uploadFile("documents", accountDocumentPath(uid, key as AccountDocumentKey), uri, "image/jpeg") : undefined,
+              uri ? uploadFile("documents", accountDocumentPath(uid, key as AccountDocumentKey, Date.now()), uri, "image/jpeg") : undefined,
             ),
           );
           await refresh();
@@ -107,7 +107,7 @@ function useAppStoreState() {
         await api.completeProfile(fields);
         await Promise.all(
           Object.entries(documents).map(([key, uri]) =>
-            uri ? uploadFile("documents", accountDocumentPath(profile.id, key as AccountDocumentKey), uri, "image/jpeg") : undefined,
+            uri ? uploadFile("documents", accountDocumentPath(profile.id, key as AccountDocumentKey, Date.now()), uri, "image/jpeg") : undefined,
           ),
         );
         await refresh();
@@ -125,7 +125,7 @@ function useAppStoreState() {
   const uploadAccountDocument = (key: AccountDocumentKey, uri: string) =>
     run(async () => {
       if (!profile) return;
-      if (!isDemo) await uploadFile("documents", accountDocumentPath(profile.id, key), uri, "image/jpeg");
+      if (!isDemo) await uploadFile("documents", accountDocumentPath(profile.id, key, Date.now()), uri, "image/jpeg");
       setAccountDocuments((current) => (current.includes(key) ? current : [...current, key]));
     });
 
@@ -154,10 +154,10 @@ function useAppStoreState() {
   const { createDonation, reviewDonation } = createDonationActions(core);
   const { createRequest, cancelRequest, regeneratePickupCode, advanceRequest, confirmDelivery } = createRequestActions(core);
   const { registerMovement } = createStockActions(core);
-  const { createPoint } = createPointActions(core);
+  const { createPoint, updatePoint, setPointActive } = createPointActions(core);
   const { loadNeeds, expressInterest } = createNeedActions(core);
   const { loadReviews, reviewEnrollment, reviewCollector, openReviewDocument } = createReviewActions(core);
-  const { openTicket, markAllRead, updateSettings, updateProfile, saveEnrollment } = createAccountActions(core);
+  const { openTicket, answerTicket, markAllRead, updateSettings, updateProfile, saveEnrollment } = createAccountActions(core);
   const { requestUserLocation, locateSearchOrigin, lookupPostalCode, canUseOrigin } = createLocationActions(core);
 
   return {
@@ -203,9 +203,12 @@ function useAppStoreState() {
     confirmDelivery,
     registerMovement,
     createPoint,
+    updatePoint,
+    setPointActive,
     loadNeeds,
     expressInterest,
     openTicket,
+    answerTicket,
     markAllRead,
     updateSettings,
     requestUserLocation,

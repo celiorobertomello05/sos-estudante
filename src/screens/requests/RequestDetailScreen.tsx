@@ -6,7 +6,7 @@ import Photo from "../../components/Photo";
 import Screen from "../../components/Screen";
 import { Button, Card, EmptyState, InfoRows, ListRow, Notice, Row, Timeline, Txt } from "../../components/ui";
 import { categoryLabels, requestStatusMeta } from "../../domain/labels";
-import { inactiveAccountNotice, isOpenRequest } from "../../domain/rules";
+import { inactiveAccountNotice, isOpenRequest, requestTimelineSteps } from "../../domain/rules";
 import { useNav, useRouteParams } from "../../navigation/Navigator";
 import { useApp } from "../../store/AppStore";
 import { colors } from "../../theme";
@@ -46,7 +46,7 @@ export function RequestDetailScreen() {
             const result = await app.regeneratePickupCode(request.id);
             if (!result.ok) return Alert.alert("Não foi possível gerar", result.error);
             setShowCode(false);
-            Alert.alert("Novo código gerado", "Mostre o novo código ao distribuidor na retirada.");
+            Alert.alert("Novo código gerado", "Mostre o novo código ao voluntário na retirada.");
           },
         },
       ],
@@ -122,7 +122,7 @@ export function RequestDetailScreen() {
             <Ionicons color={colors.brand700} name="key-outline" size={20} />
             <View style={{ flex: 1 }}>
               <Txt variant="title">Código de retirada</Txt>
-              <Txt variant="small">Mostre este código apenas ao distribuidor, no momento da entrega.</Txt>
+              <Txt variant="small">Mostre este código apenas ao voluntário, no momento da entrega.</Txt>
             </View>
           </Row>
           <Pressable
@@ -196,7 +196,13 @@ export function RequestDetailScreen() {
         {request.status === "cancelled" ? (
           <Notice tone="rose" icon="close-circle-outline" title="Solicitação cancelada" />
         ) : (
-          <Timeline steps={request.timeline.map((t) => ({ label: t.label, detail: t.at ? formatDateTime(t.at) : "Aguardando", done: Boolean(t.at) }))} />
+          <Timeline
+            steps={requestTimelineSteps(request.timeline, request.status).map((t) => ({
+              label: t.label,
+              detail: t.at ? formatDateTime(t.at) : t.done ? "Concluída" : "Aguardando",
+              done: t.done,
+            }))}
+          />
         )}
       </Card>
     </Screen>

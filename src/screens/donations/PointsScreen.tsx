@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Platform } from "react-native";
 import PointsMap from "../../components/PointsMap";
 import Screen from "../../components/Screen";
 import { Button, Chips, EmptyState, Field, Notice, Txt } from "../../components/ui";
@@ -12,6 +11,7 @@ import {
   pointsWithinRadius,
   type SearchOrigin,
 } from "../../domain/pointSearch";
+import { activePoints, visiblePointsFor } from "../../domain/pointVisibility";
 import { useNav } from "../../navigation/Navigator";
 import { useApp } from "../../store/AppStore";
 import { PointCard } from "./PointCard";
@@ -30,7 +30,6 @@ export function PointsScreen() {
   const [origin, setOrigin] = useState<SearchOrigin | "none">(restored ? "current" : "none");
   const [coords, setCoords] = useState<GeoCoordinates | null>(restored);
   const [originError, setOriginError] = useState<string | null>(null);
-  const isWeb = Platform.OS === "web";
 
   const chooseOrigin = async (next: SearchOrigin | "none") => {
     if (next === "none") return;
@@ -45,10 +44,15 @@ export function PointsScreen() {
     }
   };
 
+  const canManage = app.role === "admin";
+  // Estudante e doador veem só pontos ativos; o coletor vê todos para gerenciar.
+  const listed = useMemo(() => visiblePointsFor(app.role, app.points), [app.role, app.points]);
+  const onMap = useMemo(() => activePoints(app.points), [app.points]);
+
   const byText = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return app.points.filter((p) => !q || `${p.name} ${p.district} ${p.address}`.toLowerCase().includes(q));
-  }, [app.points, query]);
+    return listed.filter((p) => !q || `${p.name} ${p.district} ${p.address}`.toLowerCase().includes(q));
+  }, [listed, query]);
 
   const results = useMemo(() => {
     const base = coords
@@ -63,39 +67,34 @@ export function PointsScreen() {
 
   return (
     <Screen tabs title="Locais de retirada">
-      {app.role === "collector" ? <Button icon="add-circle-outline" label="Cadastrar ponto de coleta" onPress={() => go({ name: "point-new" })} variant="ghost" /> : null}
+      {canManage ? <Button icon="add-circle-outline" label="Cadastrar ponto de coleta" onPress={() => go({ name: "point-new" })} variant="ghost" /> : null}
       <PointsMap
-        caption={app.points.length ? `${app.points.length} pontos de coleta ativos` : undefined}
-        points={app.points}
+        caption={onMap.length ? `${onMap.length} pontos de coleta ativos` : undefined}
+        points={onMap}
         userLocation={coords ?? undefined}
       />
-      {isWeb ? (
-        <Notice body="A busca por distância (onde estou, casa ou escola) funciona no aplicativo Android e iOS." title="Visualização web" />
-      ) : (
+      {/* Na web também: geolocalização do navegador e endereço pelo OpenStreetMap. */}
+      <Txt variant="label">Buscar a partir de</Txt>
+      <Chips
+        onChange={chooseOrigin}
+        options={ORIGINS.filter((o) => app.canUseOrigin(o)).map((o) => ({ value: o, label: originLabels[o].option }))}
+        value={origin}
+      />
+      {coords ? (
         <>
-          <Txt variant="label">Buscar a partir de</Txt>
+          <Txt variant="label">Raio de busca</Txt>
           <Chips
-            onChange={chooseOrigin}
-            options={ORIGINS.filter((o) => app.canUseOrigin(o)).map((o) => ({ value: o, label: originLabels[o].option }))}
-            value={origin}
+            onChange={(v) => setRadius(Number(v))}
+            options={RADIUS_OPTIONS_KM.map((km) => ({ value: String(km), label: `${km} km` }))}
+            value={String(radius)}
           />
-          {coords ? (
-            <>
-              <Txt variant="label">Raio de busca</Txt>
-              <Chips
-                onChange={(v) => setRadius(Number(v))}
-                options={RADIUS_OPTIONS_KM.map((km) => ({ value: String(km), label: `${km} km` }))}
-                value={String(radius)}
-              />
-            </>
-          ) : null}
-          {app.locationStatus === "loading" ? <Txt variant="small">Localizando…</Txt> : null}
-          {originError ? <Notice body={originError} title="Não foi possível usar essa origem" tone="amber" /> : null}
-          {!coords && !originError ? (
-            <Notice body="Escolha onde estou, casa ou escola para ver os pontos dentro do raio de busca." title="Encontre o ponto mais perto" />
-          ) : null}
         </>
-      )}
+      ) : null}
+      {app.locationStatus === "loading" ? <Txt variant="small">Localizando…</Txt> : null}
+      {originError ? <Notice body={originError} title="Não foi possível usar essa origem" tone="amber" /> : null}
+      {!coords && !originError ? (
+        <Notice body="Escolha onde estou, casa ou escola para ver os pontos dentro do raio de busca." title="Encontre o ponto mais perto" />
+      ) : null}
       <Field label="Buscar" onChangeText={setQuery} placeholder="Nome ou bairro" value={query} />
       <Chips
         onChange={setFilter}
@@ -121,7 +120,12 @@ export function PointsScreen() {
       ) : null}
       {!empty && results.length === 0 ? <EmptyState body="Tente outro nome, bairro ou filtro." icon="search-outline" title="Nenhum ponto encontrado" /> : null}
       {results.map(({ point, distanceKm }) => (
-        <PointCard distanceKm={distanceKm} key={point.id} point={point} />
+        <PointCard
+          distanceKm={distanceKm}
+          key={point.id}
+          onEdit={canManage ? () => go({ name: "point-edit", id: point.id }) : undefined}
+          point={point}
+        />
       ))}
     </Screen>
   );

@@ -4,7 +4,8 @@
  * Separação → Distribuição → Entrega com código de verificação.
  */
 
-export type UserRole = "student" | "donor" | "collector";
+/** `admin` nunca nasce pelo cadastro: é promovido manualmente no banco. */
+export type UserRole = "student" | "donor" | "collector" | "admin";
 export type AccountStatus = "active" | "pending" | "blocked";
 export type DonorKind = "individual" | "company";
 
@@ -110,6 +111,8 @@ export interface CollectionPoint {
   latitude: number;
   longitude: number;
   imageKey: ImageKey;
+  /** Pontos inativos somem para estudante e doador; o coletor ainda gerencia. */
+  active: boolean;
 }
 
 export interface StockItem {
@@ -214,11 +217,18 @@ export interface AppNotification {
   read: boolean;
 }
 
+export type SupportTicketStatus = "open" | "answered" | "closed";
+
 export interface SupportTicket {
   id: string;
   protocol: string;
+  /** Autor do atendimento. A equipe recebe os atendimentos de todos. */
+  userId: string;
   subject: string;
   message: string;
+  status: SupportTicketStatus;
+  answer?: string;
+  answeredAt?: string;
   createdAt: string;
 }
 

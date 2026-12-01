@@ -7,6 +7,7 @@ import { useNav } from "../../navigation/Navigator";
 import { useApp } from "../../store/AppStore";
 import { colors, spacing, tones } from "../../theme";
 import { formatDateTime, relativeTime } from "../../utils/format";
+import { readyForPickupTitle } from "../../utils/requestPresentation";
 import { Banner } from "./Banner";
 import { styles } from "./styles";
 
@@ -17,7 +18,7 @@ export function StudentHome() {
   const nextPickup = app.requests.find((r) => r.status === "ready") ?? app.requests.find((r) => isOpenRequest(r.status));
 
   const askReschedule = () =>
-    Alert.alert("Reagendar retirada", "Vamos avisar a equipe de distribuição para combinar um novo horário com você.", [
+    Alert.alert("Reagendar retirada", "Vamos avisar a equipe de voluntários para combinar um novo horário com você.", [
       { text: "Cancelar", style: "cancel" },
       {
         text: "Solicitar",
@@ -40,12 +41,12 @@ export function StudentHome() {
             detail={`${formatDateTime(nextPickup.pickupAt)} · ${app.points.find((p) => p.id === nextPickup.pointId)?.name ?? ""}`}
             icon="clipboard-outline"
             onPress={() => go({ name: "request-detail", id: nextPickup.id })}
-            title={nextPickup.status === "ready" ? "Kit pronto para retirada" : requestStatusMeta[nextPickup.status].label}
+            title={nextPickup.status === "ready" ? readyForPickupTitle(nextPickup.items) : requestStatusMeta[nextPickup.status].label}
             tone="trust"
           />
           <Pressable accessibilityRole="button" onPress={askReschedule} style={styles.softButton}>
             <Txt variant="label" color={colors.trust600}>
-              Reagendar com o distribuidor
+              Reagendar com o voluntário
             </Txt>
           </Pressable>
         </Card>
