@@ -42,7 +42,7 @@ export const dashboardContent: Record<UserRole, (app: AppStore) => DashboardCont
     ],
   }),
   collector: (app) => ({
-    subtitle: app.profile?.status === "active" ? "Equipe de coleta e distribuição" : "Conta aguardando aprovação",
+    subtitle: app.profile?.status === "active" ? "Equipe de voluntários" : "Conta de voluntário aguardando aprovação",
     stats: [
       [app.donations.filter((d) => isAwaitingTriage(d.status)).length, "Na triagem"],
       [app.requests.filter((r) => r.status === "ready").length, "Prontos"],

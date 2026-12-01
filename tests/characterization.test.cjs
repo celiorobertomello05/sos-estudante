@@ -1750,3 +1750,41 @@ test("servidor: papel admin valida, gerencia pontos e responde atendimentos (mig
   assert.match(read("20261201130000_validate_document.sql"), /if v_role not in \('student', 'donor', 'collector'\) then\s+v_role := null;/);
   assert.match(read("20261106120000_harden_operational_security.sql"), /p_role not in \('student', 'donor', 'collector'\) then\s+raise exception 'BUSINESS_RULE: Perfil inválido\.'/);
 });
+
+// Decisão do PO: o papel técnico `collector` aparece para o usuário como "Voluntário".
+test("interface: papel collector é exibido como Voluntário", () => {
+  const labels = require(path.join(compiledRoot, "src/domain/labels.js"));
+  assert.equal(labels.roleLabels.collector.short, "Voluntário");
+  assert.equal(labels.roleLabels.collector.long, "Voluntário");
+  assert.equal(labels.roleLabels.collector.description, "Receba, organize e entregue doações");
+  assert.equal(labels.roleLabels.admin.long, "Administrador");
+  const notice = require(path.join(compiledRoot, "src/domain/requestRules.js")).inactiveAccountNotice("collector", "pending");
+  assert.doesNotMatch(notice.body, /coletor|distribuidor/i);
+});
+
+test("interface: nenhum texto visível em src/ chama o voluntário de coletor ou distribuidor", () => {
+  // Exceções justificadas (arquivo relativo a src/ -> trechos permitidos). Vazia: o termo some da interface.
+  const allowlist = {};
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(ts|tsx)$/.test(entry.name)) scan(full);
+    }
+  };
+  const scan = (file) => {
+    const rel = path.relative(path.join(projectRoot, "src"), file).split(path.sep).join("/");
+    // Ignora comentários de bloco/linha; sobra código, literais e texto de JSX.
+    const code = fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ""));
+    code.split(/\r?\n/).forEach((line, index) => {
+      const visible = line.replace(/^\s*\/\/.*$/, "").replace(/\s\/\/\s.*$/, "");
+      const hit = visible.match(/coletor(es)?|distribuidor(es)?/i);
+      if (hit && !(allowlist[rel] ?? []).some((allowed) => visible.includes(allowed))) {
+        found.push(`${rel}:${index + 1}: ${visible.trim()}`);
+      }
+    });
+  };
+  walk(path.join(projectRoot, "src"));
+  assert.deepEqual(found, []);
+});

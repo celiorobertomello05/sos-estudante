@@ -48,7 +48,7 @@ export function SecurityScreen() {
         <Txt variant="h2">Como protegemos seus dados</Txt>
         {[
           ["lock-closed-outline", "Documentos ficam em armazenamento privado, sem links públicos."],
-          ["eye-off-outline", "Distribuidores veem só nome, escola e telefone mascarado."],
+          ["eye-off-outline", "Voluntários veem só nome, escola e telefone mascarado."],
           ["key-outline", "A retirada exige um código pessoal de 4 dígitos."],
           ["phone-portrait-outline", "Sua sessão fica guardada de forma criptografada no aparelho."],
         ].map(([icon, text]) => (

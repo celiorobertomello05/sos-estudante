@@ -18,9 +18,9 @@ export const roleLabels: Record<UserRole, { short: string; long: string; descrip
   },
   donor: { short: "Doador", long: "Doador", description: "Pessoa física ou empresa" },
   collector: {
-    short: "Distribuidor",
-    long: "Coletor e distribuidor",
-    description: "Colete, organize e entregue doações",
+    short: "Voluntário",
+    long: "Voluntário",
+    description: "Receba, organize e entregue doações",
   },
   admin: {
     short: "Admin",

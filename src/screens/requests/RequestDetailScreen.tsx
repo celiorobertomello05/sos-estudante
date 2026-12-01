@@ -46,7 +46,7 @@ export function RequestDetailScreen() {
             const result = await app.regeneratePickupCode(request.id);
             if (!result.ok) return Alert.alert("Não foi possível gerar", result.error);
             setShowCode(false);
-            Alert.alert("Novo código gerado", "Mostre o novo código ao distribuidor na retirada.");
+            Alert.alert("Novo código gerado", "Mostre o novo código ao voluntário na retirada.");
           },
         },
       ],
@@ -122,7 +122,7 @@ export function RequestDetailScreen() {
             <Ionicons color={colors.brand700} name="key-outline" size={20} />
             <View style={{ flex: 1 }}>
               <Txt variant="title">Código de retirada</Txt>
-              <Txt variant="small">Mostre este código apenas ao distribuidor, no momento da entrega.</Txt>
+              <Txt variant="small">Mostre este código apenas ao voluntário, no momento da entrega.</Txt>
             </View>
           </Row>
           <Pressable

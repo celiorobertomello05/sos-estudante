@@ -18,7 +18,7 @@ export function StudentHome() {
   const nextPickup = app.requests.find((r) => r.status === "ready") ?? app.requests.find((r) => isOpenRequest(r.status));
 
   const askReschedule = () =>
-    Alert.alert("Reagendar retirada", "Vamos avisar a equipe de distribuição para combinar um novo horário com você.", [
+    Alert.alert("Reagendar retirada", "Vamos avisar a equipe de voluntários para combinar um novo horário com você.", [
       { text: "Cancelar", style: "cancel" },
       {
         text: "Solicitar",
@@ -46,7 +46,7 @@ export function StudentHome() {
           />
           <Pressable accessibilityRole="button" onPress={askReschedule} style={styles.softButton}>
             <Txt variant="label" color={colors.trust600}>
-              Reagendar com o distribuidor
+              Reagendar com o voluntário
             </Txt>
           </Pressable>
         </Card>
