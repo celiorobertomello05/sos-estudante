@@ -30,6 +30,7 @@ const pureModules = [
   "src/domain/statistics.ts",
   "src/domain/support.ts",
   "src/domain/pointVisibility.ts",
+  "src/domain/profileForm.ts",
   "src/data/seed.ts",
   "src/utils/validation.ts",
   "src/utils/format.ts",
@@ -72,6 +73,8 @@ const authLinks = require(path.join(compiledRoot, "src/utils/authLinks.js"));
 const routes = require(path.join(compiledRoot, "src/navigation/routes.js"));
 const layout = require(path.join(compiledRoot, "src/theme/layout.js"));
 const pointVisibility = require(path.join(compiledRoot, "src/domain/pointVisibility.js"));
+const profileForm = require(path.join(compiledRoot, "src/domain/profileForm.js"));
+const labels = require(path.join(compiledRoot, "src/domain/labels.js"));
 
 test.after(() => {
   fs.rmSync(compiledRoot, { force: true, recursive: true });
@@ -1483,4 +1486,97 @@ test("app: documentos enviados sem upsert e com nome único por envio", () => {
   assert.deepEqual(documents.uploadedAccountDocuments(["u1/1700000000000-documento-com-foto.jpg"]), ["documento-com-foto"]);
   const store = fs.readFileSync(path.join(projectRoot, "src/store/AppStore.tsx"), "utf8");
   for (const call of store.match(/accountDocumentPath\([^)]*\)/g) ?? []) assert.match(call, /Date\.now\(\)/, call);
+});
+
+test("validação de perfil: mensagens do cadastro, de Completar cadastro e de Dados pessoais", () => {
+  const all = ["fullName", "document", "rg", "birthDate", "phone", "postalCode", "address"];
+  assert.deepEqual(profileForm.validateProfileForm({}, { fields: all }), {
+    fullName: "Informe nome e sobrenome.",
+    document: "CPF inválido.",
+    rg: "Informe o número do RG.",
+    birthDate: "Data inválida. Use DD/MM/AAAA.",
+    phone: "Telefone inválido.",
+    postalCode: "CEP inválido.",
+    address: "Informe o endereço.",
+  });
+  // Empresa: razão social e CNPJ, sem RG.
+  assert.deepEqual(profileForm.validateProfileForm({ fullName: "Papelaria" }, { fields: ["fullName", "document", "rg"], isCompany: true }), {
+    fullName: "Informe a razão social.",
+    document: "CNPJ inválido.",
+  });
+  const valid = {
+    fullName: "  Ana   Souza ",
+    document: "529.982.247-25",
+    rg: "12.345.678-9",
+    birthDate: "18/04/2012",
+    phone: "(11) 93333-4444",
+    postalCode: "01310-100",
+    address: "Av. Paulista, 1000",
+  };
+  assert.deepEqual(profileForm.validateProfileForm(valid, { fields: all }), {});
+  assert.deepEqual(profileForm.validateProfileForm({ ...valid, document: "11.222.333/0001-81" }, { fields: ["document"], isCompany: true }), {});
+  // Só os campos pedidos são conferidos (etapas do cadastro).
+  assert.deepEqual(profileForm.validateProfileForm({}, { fields: ["postalCode", "address"] }), { postalCode: "CEP inválido.", address: "Informe o endereço." });
+  // Dados pessoais: CEP opcional, mas conferido quando preenchido.
+  const personal = { fields: ["fullName", "phone", "postalCode"], optionalPostalCode: true };
+  assert.deepEqual(profileForm.validateProfileForm({ fullName: "Ana Souza", phone: "(11) 93333-4444", postalCode: "" }, personal), {});
+  assert.deepEqual(profileForm.validateProfileForm({ fullName: "Ana Souza", phone: "(11) 93333-4444", postalCode: "0131" }, personal), { postalCode: "CEP inválido." });
+  assert.equal(profileForm.validateProfileForm({ address: "Rua" }, { fields: ["address"] }).address, "Informe o endereço.");
+});
+
+test("telas de perfil usam a validação e o aceite de termos compartilhados", () => {
+  for (const file of ["src/screens/auth/RegisterScreen.tsx", "src/screens/auth/CompleteProfileScreen.tsx", "src/screens/account/PersonalDataScreen.tsx"]) {
+    const source = fs.readFileSync(path.join(projectRoot, file), "utf8");
+    assert.match(source, /validateProfileForm\(/, file);
+    assert.match(source, /useCepAutofill\(/, file);
+    assert.doesNotMatch(source, /Informe nome e sobrenome|CPF inválido|CEP inválido/, file);
+  }
+  for (const file of ["src/screens/auth/RegisterScreen.tsx", "src/screens/auth/CompleteProfileScreen.tsx"]) {
+    const source = fs.readFileSync(path.join(projectRoot, file), "utf8");
+    assert.match(source, /<TermsCheckbox /, file);
+    assert.doesNotMatch(source, /Li e aceito os Termos/, file);
+  }
+  for (const file of ["src/screens/needs/NeedDetailScreen.tsx", "src/screens/needs/NeedsScreen.tsx"]) {
+    const source = fs.readFileSync(path.join(projectRoot, file), "utf8");
+    assert.match(source, /useLoadOnce\(/, file);
+    assert.doesNotMatch(source, /eslint-disable/, file);
+  }
+});
+
+test("invariantes dos status: rótulos, transições, reserva de estoque e triagem", () => {
+  const requestStatuses = Object.keys(labels.requestStatusMeta);
+  const donationStatuses = Object.keys(labels.donationStatusMeta);
+  // Todo status tem rótulo e regra de transição, e vice-versa.
+  assert.deepEqual(Object.keys(rules.allowedRequestTransitions).sort(), [...requestStatuses].sort());
+  for (const meta of [...Object.values(labels.requestStatusMeta), ...Object.values(labels.donationStatusMeta)]) {
+    assert.ok(meta.label.trim().length > 0);
+    assert.ok(["brand", "trust", "amber", "rose", "purple", "neutral"].includes(meta.tone));
+  }
+  for (const [from, targets] of Object.entries(rules.allowedRequestTransitions)) {
+    assert.ok(!targets.includes(from), `${from} não transita para si mesmo`);
+    for (const to of targets) assert.ok(requestStatuses.includes(to), `${from} → ${to} usa status conhecido`);
+    // Encerrados não têm saída; abertos sempre têm.
+    assert.equal(targets.length === 0, !rules.isOpenRequest(from), from);
+    if (rules.isOpenRequest(from)) assert.ok(rules.canTransition(from, "cancelled") || rules.canTransition(from, "delivered"), from);
+  }
+  // Todo status é alcançável a partir de "em análise", sem voltar atrás.
+  const reached = new Set(["in_review"]);
+  for (const queue = ["in_review"]; queue.length; ) {
+    for (const to of rules.allowedRequestTransitions[queue.shift()]) if (!reached.has(to)) reached.add(to), queue.push(to);
+  }
+  assert.deepEqual([...reached].sort(), [...requestStatuses].sort());
+  assert.equal(rules.canTransition("approved", "in_review"), false);
+  // Reserva de estoque: pedidos aprovados e ainda abertos; entrega e cancelamento liberam.
+  assert.deepEqual(rules.requestStatusesHoldingStock, ["approved", "separating", "ready"]);
+  for (const status of requestStatuses) {
+    const holds = rules.requestStatusesHoldingStock.includes(status);
+    assert.equal(holds, rules.isOpenRequest(status) && status !== "in_review", status);
+  }
+  // Aguardando triagem: subconjunto dos status de doação, sinalizado em âmbar.
+  for (const status of rules.donationStatusesAwaitingTriage) {
+    assert.ok(donationStatuses.includes(status), status);
+    assert.equal(labels.donationStatusMeta[status].tone, "amber", status);
+  }
+  for (const status of ["approved", "rejected", "stocked"]) assert.equal(rules.isAwaitingTriage(status), false, status);
+  assert.equal(labels.donationStatusMeta.received.label, "Triagem pendente");
 });

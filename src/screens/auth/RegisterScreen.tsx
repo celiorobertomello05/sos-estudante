@@ -1,21 +1,23 @@
 import { useState } from "react";
-import { Alert, Pressable, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Alert, View } from "react-native";
 import Screen from "../../components/Screen";
+import { TermsCheckbox } from "../../components/TermsCheckbox";
 import { roleIcons } from "../../components/icons";
-import { Button, Card, Chips, Field, Notice, OptionCard, Row, Txt } from "../../components/ui";
+import { Button, Chips, Field, Notice, OptionCard, Row, Txt } from "../../components/ui";
 import { env, isSupabaseConfigured } from "../../config/env";
 import { roleLabels } from "../../domain/labels";
 import { ACCOUNT_DOCUMENTS } from "../../domain/documents";
 import type { AccountDocumentKey } from "../../domain/documents";
 import type { DonorKind, UserRole } from "../../domain/models";
+import { validateProfileForm } from "../../domain/profileForm";
+import type { ProfileFormField } from "../../domain/profileForm";
 import { useNav, useRouteParams } from "../../navigation/Navigator";
 import { useApp } from "../../store/AppStore";
 import { colors } from "../../theme";
 import { maskCep, maskCnpj, maskCpf, maskDate, maskPhoneInput } from "../../utils/format";
 import { chooseImage } from "../../utils/media";
 import { useCepAutofill } from "../../components/useCepAutofill";
-import { isValidCep, isValidCnpj, isValidCpf, isValidEmail, isValidPhone, isValidRg, parseBirthDate, passwordIssue } from "../../utils/validation";
+import { isValidEmail, parseBirthDate, passwordIssue } from "../../utils/validation";
 import { CONFIGURATION_ERROR, roles } from "./shared";
 import { styles } from "./styles";
 
@@ -43,15 +45,12 @@ export function RegisterScreen() {
   const validate = () => {
     const e: Record<string, string> = {};
     if (step === 1) {
-      if (form.fullName.trim().split(/\s+/).length < 2) e.fullName = isCompany ? "Informe a razão social." : "Informe nome e sobrenome.";
-      if (isCompany ? !isValidCnpj(form.document) : !isValidCpf(form.document)) e.document = isCompany ? "CNPJ inválido." : "CPF inválido.";
-      if (!isCompany && !isValidRg(form.rg)) e.rg = "Informe o número do RG.";
-      if (role === "student" && !parseBirthDate(form.birthDate)) e.birthDate = "Data inválida. Use DD/MM/AAAA.";
-      if (!isValidPhone(form.phone)) e.phone = "Telefone inválido.";
+      const fields: ProfileFormField[] = ["fullName", "document", "rg", "phone"];
+      if (role === "student") fields.push("birthDate");
+      Object.assign(e, validateProfileForm(form, { fields, isCompany }));
     }
     if (step === 2) {
-      if (!isValidCep(form.postalCode)) e.postalCode = "CEP inválido.";
-      if (form.address.trim().length < 5) e.address = "Informe o endereço.";
+      Object.assign(e, validateProfileForm(form, { fields: ["postalCode", "address"] }));
       if (!isValidEmail(form.email)) e.email = "E-mail inválido.";
       const issue = passwordIssue(form.password);
       if (issue) e.password = issue;
@@ -214,21 +213,7 @@ export function RegisterScreen() {
               {errors.docs}
             </Txt>
           ) : null}
-          <Card>
-            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: acceptedTerms }} onPress={() => setAcceptedTerms(!acceptedTerms)}>
-              <Row style={{ alignItems: "flex-start" }}>
-                <Ionicons color={acceptedTerms ? colors.brand600 : colors.ink400} name={acceptedTerms ? "checkbox" : "square-outline"} size={22} />
-                <Txt variant="small" style={{ flex: 1 }}>
-                  Li e aceito os Termos de Uso e a Política de Privacidade, incluindo o tratamento dos meus dados conforme a LGPD.
-                </Txt>
-              </Row>
-            </Pressable>
-          </Card>
-          {errors.terms ? (
-            <Txt variant="small" color={colors.rose500}>
-              {errors.terms}
-            </Txt>
-          ) : null}
+          <TermsCheckbox checked={acceptedTerms} error={errors.terms} onToggle={() => setAcceptedTerms(!acceptedTerms)} />
         </>
       ) : null}
     </Screen>
