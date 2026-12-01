@@ -11,7 +11,7 @@ export const env = {
   supabaseAnonKey,
   /** O modo demonstração só existe quando habilitado explicitamente. */
   demoModeEnabled: process.env.EXPO_PUBLIC_ENABLE_DEMO_MODE === "true",
-  supportEmail: process.env.EXPO_PUBLIC_SUPPORT_EMAIL?.trim() || "suporte@example.com",
+  supportEmail: process.env.EXPO_PUBLIC_SUPPORT_EMAIL?.trim() || "suporte@sosestudante.com",
 };
 
 export const isSupabaseConfigured =
