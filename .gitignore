@@ -26,3 +26,6 @@ logs/
 # Projetos nativos gerados por `npx expo run:android` / prebuild (fonte: app.config.ts)
 /android
 /ios
+
+# Supabase CLI (local)
+supabase/.temp/
