@@ -1391,3 +1391,52 @@ test("servidor: coletor edita e desativa ponto e avisa pedidos em aberto (migrat
     assert.ok(sql.includes(`grant execute on function public.${signature} to authenticated;`), signature);
   }
 });
+
+test("servidor: CPF/CNPJ validado e único (migration 20261201130000)", () => {
+  const sql = fs.readFileSync(
+    path.join(projectRoot, "supabase/migrations/20261201130000_validate_document.sql"),
+    "utf8",
+  );
+  assert.match(sql, /^begin;/m);
+  assert.match(sql, /^commit;/m);
+  // Validação de dígitos verificadores no servidor, rejeitando sequências repetidas.
+  assert.match(sql, /function public\.is_valid_cpf_cnpj\(p text\) returns boolean\s+language plpgsql\s+immutable/);
+  assert.match(sql, /v = repeat\(left\(v, 1\), v_len\)/);
+  assert.match(sql, /array\[6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2\]/);
+  assert.ok(sql.includes("revoke execute on function public.is_valid_cpf_cnpj(text) from public, anon;"));
+  // Cadastro: documento inválido vira null e birth_date inválida não derruba o gatilho.
+  const handle = sql.slice(sql.indexOf("function public.handle_new_user()"), sql.indexOf("function public.complete_profile("));
+  assert.match(handle, /security definer set search_path = ''/);
+  assert.match(handle, /not public\.is_valid_cpf_cnpj\(v_document\) then\s+v_document := null;/);
+  assert.match(handle, /exception when invalid_datetime_format or datetime_field_overflow then\s+v_birth_date := null;/);
+  assert.doesNotMatch(handle, /'birth_date', ''\)::date,/);
+  // Completar cadastro: recusa documento inválido ou repetido com BUSINESS_RULE.
+  const complete = sql.slice(sql.indexOf("function public.complete_profile("));
+  assert.match(complete, /security definer\s+set search_path = ''/);
+  assert.match(complete, /or not public\.is_valid_cpf_cnpj\(v_document\) then\s+raise exception 'BUSINESS_RULE: Documento inválido\.'/);
+  assert.match(complete, /document = v_document and id <> auth\.uid\(\)\) then\s+raise exception 'BUSINESS_RULE: Este CPF\/CNPJ já está cadastrado\.'/);
+  const signature = "complete_profile(text, text, text, date, text, text, text, text)";
+  assert.ok(sql.includes(`revoke execute on function public.${signature} from public, anon;`));
+  assert.ok(sql.includes(`grant execute on function public.${signature} to authenticated;`));
+  // Índice único parcial, criado só se não houver duplicados.
+  assert.match(sql, /having count\(\*\) > 1\s+\) then\s+raise notice/);
+  assert.match(sql, /create unique index if not exists profiles_document_unique\s+on public\.profiles \(document\)\s+where document is not null;/);
+});
+
+test("erros: CPF/CNPJ repetido vira mensagem amigável", () => {
+  const unique = {
+    code: "23505",
+    message: 'duplicate key value violates unique constraint "profiles_document_unique"',
+  };
+  assert.equal(errors.isDuplicateDocumentError(unique), true);
+  assert.equal(errors.friendlyErrorMessage(unique), "Este CPF/CNPJ já está cadastrado.");
+  assert.equal(
+    errors.friendlyErrorMessage({ code: "P0001", message: "BUSINESS_RULE: Este CPF/CNPJ já está cadastrado." }),
+    "Este CPF/CNPJ já está cadastrado.",
+  );
+  assert.equal(
+    errors.friendlyErrorMessage({ code: "23505", message: 'duplicate key value violates unique constraint "requests_pkey"' }),
+    "Já existe uma conta com esses dados.",
+  );
+  assert.match(errors.friendlyErrorMessage(new Error("Database error saving new user")), /CPF\/CNPJ já está cadastrado/);
+});
