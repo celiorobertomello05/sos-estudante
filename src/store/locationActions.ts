@@ -1,5 +1,6 @@
 import type { GeoCoordinates } from "../domain/location";
 import { homeGeocodeQuery, schoolGeocodeQuery, type SearchOrigin } from "../domain/pointSearch";
+import { lookupCep } from "../services/cepService";
 import { geocodeAddress, requestCurrentLocation } from "../services/locationService";
 import type { StoreCore } from "./core";
 import type { Result } from "./types";
@@ -49,5 +50,11 @@ export function createLocationActions(core: StoreCore) {
     return { ok: true, value: result.coordinates };
   };
 
-  return { requestUserLocation, locateSearchOrigin, canUseOrigin: (origin: SearchOrigin) => origin === "current" || originQuery(origin) !== null };
+  /** Endereço a partir do CEP (ViaCEP), para pré-preencher formulários. */
+  const lookupPostalCode = async (cep: string): Promise<Result<string>> => {
+    const result = await lookupCep(cep);
+    return result.ok ? { ok: true, value: result.address } : { ok: false, error: result.message };
+  };
+
+  return { requestUserLocation, locateSearchOrigin, lookupPostalCode, canUseOrigin: (origin: SearchOrigin) => origin === "current" || originQuery(origin) !== null };
 }

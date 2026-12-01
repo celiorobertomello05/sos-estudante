@@ -75,7 +75,7 @@ function MovementModal({ type, onClose }: { type: MovementType | null; onClose: 
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} transparent visible>
-      <Pressable onPress={onClose} style={styles.backdrop} />
+      <Pressable accessibilityLabel="Fechar" accessibilityRole="button" onPress={onClose} style={styles.backdrop} />
       <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }]}>
         <ScrollView contentContainerStyle={{ gap: spacing.lg }} keyboardShouldPersistTaps="handled">
           <Row style={{ justifyContent: "space-between" }}>

@@ -73,3 +73,15 @@ export function donationDays(now: Date, hours: OpeningHours | null, count = 5): 
   }
   return result;
 }
+
+/** Indica se o ponto está aberto no instante `now`, conforme o horário interpretado. */
+export function isOpenAt(hours: OpeningHours, now: Date): boolean {
+  const hour = now.getHours() + now.getMinutes() / 60;
+  return hours.days.includes(now.getDay()) && hour >= hours.openHour && hour < hours.closeHour;
+}
+
+/** Aberto agora: usa o texto de horário quando interpretável; senão, o valor salvo. */
+export function openNowFor(hoursText: string | null | undefined, fallback: boolean, now = new Date()): boolean {
+  const hours = parseOpeningHours(hoursText);
+  return hours ? isOpenAt(hours, now) : fallback;
+}

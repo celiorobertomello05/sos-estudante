@@ -1,4 +1,4 @@
-import { Alert } from "react-native";
+import { Alert, Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 
 /**
@@ -33,6 +33,11 @@ export async function pickImage(source: "camera" | "library", square = false): P
 
 /** Pergunta ao usuário se quer usar a câmera ou a galeria. */
 export function chooseImage(onPicked: (uri: string) => void, square = false) {
+  // Na web o Alert com botões não aparece: abre direto o seletor de arquivos.
+  if (Platform.OS === "web") {
+    pickImage("library", square).then((uri) => uri && onPicked(uri));
+    return;
+  }
   Alert.alert("Adicionar imagem", "Escolha a origem", [
     { text: "Câmera", onPress: () => pickImage("camera", square).then((uri) => uri && onPicked(uri)) },
     { text: "Galeria", onPress: () => pickImage("library", square).then((uri) => uri && onPicked(uri)) },

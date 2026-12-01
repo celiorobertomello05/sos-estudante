@@ -6,6 +6,7 @@ import { useNav } from "../../navigation/Navigator";
 import { useApp, useProfile } from "../../store/AppStore";
 import { maskCep, maskCnpj, maskCpf, maskRg, maskPhoneInput } from "../../utils/format";
 import { cleanText, isValidCep, isValidPhone, onlyDigits } from "../../utils/validation";
+import { useCepAutofill } from "../../components/useCepAutofill";
 
 export function PersonalDataScreen() {
   const app = useApp();
@@ -16,6 +17,7 @@ export function PersonalDataScreen() {
   const [postalCode, setPostalCode] = useState(maskCep(profile.postalCode ?? ""));
   const [address, setAddress] = useState(profile.address ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const cepHint = useCepAutofill(postalCode, address, setAddress);
   const [loading, setLoading] = useState(false);
   const doc = profile.document ?? "";
   const maskedDoc = doc.length === 14 ? maskCnpj(doc) : doc ? maskCpf(doc).replace(/^\d{3}\.\d{3}/, "***.***") : "—";
@@ -43,7 +45,7 @@ export function PersonalDataScreen() {
       {profile.rg ? <Field editable={false} hint="Documento protegido. Para corrigir, fale com o suporte." label="RG" value={maskRg(profile.rg)} /> : null}
       <Field error={errors.phone} keyboardType="phone-pad" label="Telefone" onChangeText={(v) => setPhone(maskPhoneInput(v))} value={phone} />
       <Field error={errors.postalCode} keyboardType="number-pad" label="CEP" onChangeText={(v) => setPostalCode(maskCep(v))} value={postalCode} />
-      <Field label="Endereço" onChangeText={setAddress} value={address} />
+      <Field hint={cepHint ?? undefined} label="Endereço" onChangeText={setAddress} value={address} />
     </Screen>
   );
 }

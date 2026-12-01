@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PanResponder, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { colors, radius } from "../theme";
@@ -29,9 +29,13 @@ export default function SignaturePad({ onChange }: { onChange: (svg: string | nu
   };
 
   const emitRef = useRef(emit);
-  emitRef.current = emit;
+  useEffect(() => {
+    emitRef.current = emit;
+  });
 
-  const responder = useRef(
+  // Os refs só são lidos dentro dos eventos de toque, nunca durante o render.
+  // eslint-disable-next-line react-hooks/refs
+  const [responder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
@@ -48,7 +52,7 @@ export default function SignaturePad({ onChange }: { onChange: (svg: string | nu
       },
       onPanResponderRelease: () => emitRef.current(pathsRef.current),
     }),
-  ).current;
+  );
 
   return (
     <View style={{ gap: 6 }}>

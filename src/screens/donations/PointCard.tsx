@@ -4,6 +4,7 @@ import Photo from "../../components/Photo";
 import { Card, Pill, ProgressBar, Row, Txt } from "../../components/ui";
 import type { CollectionPoint } from "../../domain/models";
 import { colors, spacing } from "../../theme";
+import { openUrlSafely } from "../../utils/links";
 import { styles } from "./styles";
 
 function openDirections(point: CollectionPoint) {
@@ -13,7 +14,7 @@ function openDirections(point: CollectionPoint) {
       ? `maps:0,0?q=${label}@${point.latitude},${point.longitude}`
       : `geo:${point.latitude},${point.longitude}?q=${point.latitude},${point.longitude}(${label})`;
   Linking.openURL(url).catch(() =>
-    Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}`),
+    openUrlSafely(`https://www.openstreetmap.org/?mlat=${point.latitude}&mlon=${point.longitude}#map=17/${point.latitude}/${point.longitude}`),
   );
 }
 

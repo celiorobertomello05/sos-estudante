@@ -5,6 +5,7 @@ import PointsMap from "../../components/PointsMap";
 import Screen from "../../components/Screen";
 import { Card, Chips, EmptyState, Row, Txt } from "../../components/ui";
 import { hasStockItemAdministrativeDetails } from "../../domain/models";
+import { highDemandPointIds } from "../../domain/statistics";
 import { useApp } from "../../store/AppStore";
 import { colors, spacing, tones } from "../../theme";
 import type { Tone } from "../../theme";
@@ -23,7 +24,8 @@ export function ImpactMapScreen() {
   const storage = stockDetails.length
     ? new Set(stockDetails.map((item) => item.location.split(" — ")[0])).size
     : null;
-  const demand = app.points.filter((p) => p.capacity < 50).length;
+  const demandIds = highDemandPointIds(app.requests);
+  const demand = app.points.filter((p) => demandIds.has(p.id)).length;
   const delivered = app.requests.filter((r) => r.status === "delivered");
   const items = delivered.reduce((s, r) => s + r.items.reduce((a, i) => a + i.quantityApproved, 0), 0);
 
@@ -39,7 +41,7 @@ export function ImpactMapScreen() {
     .map((p) => ({ id: p.id, latitude: p.latitude, longitude: p.longitude, color: colors.brand700 }))
     .concat(
       app.points
-        .filter((p) => (layer === "all" || layer === "demand") && p.capacity < 50)
+        .filter((p) => (layer === "all" || layer === "demand") && demandIds.has(p.id))
         .map((p) => ({ id: `${p.id}-d`, latitude: p.latitude, longitude: p.longitude, color: colors.rose500 })),
     );
 

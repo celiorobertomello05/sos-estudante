@@ -39,7 +39,10 @@ export function PointsScreen() {
     if (!result.ok || !result.value) return setOriginError(result.error ?? null);
     setOrigin(next);
     setCoords(result.value);
-    if (next === "current" && !app.settings.shareLocation) await app.updateSettings({ shareLocation: true });
+    if (next === "current" && !app.settings.shareLocation) {
+      const saved = await app.updateSettings({ shareLocation: true });
+      if (!saved.ok) setOriginError(saved.error ?? null);
+    }
   };
 
   const byText = useMemo(() => {

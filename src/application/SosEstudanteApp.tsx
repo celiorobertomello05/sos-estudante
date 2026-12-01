@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Alert, Animated } from "react-native";
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter";
@@ -83,7 +83,7 @@ const screens: Record<Route["name"], () => ReactNode> = {
 function Router() {
   const { route, reset, back, canGoBack } = useNav();
   const { profile, mode, settings, passwordRecovery, authLinkNotice, dismissAuthLinkNotice, isDemo, signupProvider, connecting } = useApp();
-  const opacity = useRef(new Animated.Value(1)).current;
+  const [opacity] = useState(() => new Animated.Value(1));
   const isPublic = publicRoutes.includes(route.name);
   const blocked =
     (!isPublic && !profile) || (profile && !isPublic && !canAccess(route.name, profile.role, profile.status));

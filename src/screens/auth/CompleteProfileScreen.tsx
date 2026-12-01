@@ -11,6 +11,7 @@ import { useApp } from "../../store/AppStore";
 import { colors } from "../../theme";
 import { maskCep, maskCnpj, maskCpf, maskDate, maskPhoneInput } from "../../utils/format";
 import { chooseImage } from "../../utils/media";
+import { useCepAutofill } from "../../components/useCepAutofill";
 import { isValidCep, isValidCnpj, isValidCpf, isValidPhone, isValidRg, parseBirthDate } from "../../utils/validation";
 
 /**
@@ -41,6 +42,7 @@ export function CompleteProfileScreen() {
     setForm((f) => ({ ...f, [key]: value }));
     setErrors((e) => ({ ...e, [key]: "" }));
   };
+  const cepHint = useCepAutofill(form.postalCode, form.address, set("address"));
 
   const submit = async () => {
     const e: Record<string, string> = {};
@@ -111,7 +113,7 @@ export function CompleteProfileScreen() {
       ) : null}
       <Field error={errors.phone} keyboardType="phone-pad" label="Telefone" onChangeText={(v) => set("phone")(maskPhoneInput(v))} placeholder="(11) 90000-0000" required value={form.phone} />
       <Field error={errors.postalCode} keyboardType="number-pad" label="CEP" onChangeText={(v) => set("postalCode")(maskCep(v))} placeholder="00000-000" required value={form.postalCode} />
-      <Field error={errors.address} label="Endereço" onChangeText={set("address")} placeholder="Rua, número e bairro" required value={form.address} />
+      <Field error={errors.address} hint={cepHint ?? undefined} label="Endereço" onChangeText={set("address")} placeholder="Rua, número e bairro" required value={form.address} />
       <Txt variant="label">Documentos</Txt>
       {role === "student" ? (
         <Notice icon="school-outline" title="Matrícula e CadÚnico" body="Depois, envie a declaração de matrícula e a folha resumo do CadÚnico em Perfil › Escola e matrícula." />
