@@ -1,5 +1,5 @@
 import type { UserRole } from "../../domain/models";
-import { RULES, isAwaitingTriage, isOpenRequest } from "../../domain/rules";
+import { RULES, isAwaitingTriage, isOpenRequest, totalAvailableStock } from "../../domain/rules";
 import { activePoints } from "../../domain/pointVisibility";
 import type { AppStore } from "../../store/AppStore";
 import type { Shortcut } from "./Shortcuts";
@@ -11,8 +11,6 @@ export interface DashboardContent {
   shortcuts: Shortcut[];
 }
 
-const totalStock = (app: AppStore) => app.stock.reduce((sum, s) => sum + s.quantity, 0);
-
 export const dashboardContent: Record<UserRole, (app: AppStore) => DashboardContent> = {
   student: (app) => ({
     subtitle:
@@ -22,7 +20,7 @@ export const dashboardContent: Record<UserRole, (app: AppStore) => DashboardCont
     stats: [
       [app.requests.filter((r) => isOpenRequest(r.status)).length, "Pedidos ativos"],
       [activePoints(app.points).filter((p) => p.openNow).length, "Pontos abertos"],
-      [totalStock(app), "Itens disponíveis"],
+      [totalAvailableStock(app.stock, app.requests), "Itens disponíveis"],
     ],
     shortcuts: [
       { label: "Solicitar uniforme", icon: "clipboard-outline", tone: "trust", route: { name: "request" } },

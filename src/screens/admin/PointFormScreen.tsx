@@ -3,6 +3,7 @@ import { Alert } from "react-native";
 import Screen from "../../components/Screen";
 import { Button, EmptyState, Field, Notice, Pill, Txt } from "../../components/ui";
 import { POINT_LIMITS, pointInputIssue } from "../../domain/pointRegistration";
+import { inactivePointBadge } from "../../domain/pointVisibility";
 import { useNav } from "../../navigation/Navigator";
 import { useApp } from "../../store/AppStore";
 
@@ -43,7 +44,7 @@ export function PointFormScreen() {
     setLoading(false);
     if (!result.ok) return setError(result.error ?? "Não foi possível salvar agora. Tente novamente.");
     if (editingId) {
-      Alert.alert("Ponto atualizado", "Estudantes com pedido em aberto neste ponto foram avisados da mudança.", [{ text: "OK", onPress: back }]);
+      Alert.alert("Ponto atualizado", "Quem tiver pedido em aberto aqui será avisado.", [{ text: "OK", onPress: back }]);
     } else {
       Alert.alert("Ponto cadastrado", "O ponto já aparece em Locais de retirada e no mapa.", [{ text: "OK", onPress: back }]);
     }
@@ -78,7 +79,7 @@ export function PointFormScreen() {
 
   return (
     <Screen title={editingId ? "Editar ponto de coleta" : "Cadastrar ponto de coleta"}>
-      {point && !point.active ? <Pill label="Inativo" tone="neutral" /> : null}
+      {point && !point.active ? <Pill label={inactivePointBadge.label} tone={inactivePointBadge.tone} /> : null}
       <Txt>Informe os dados do local. Procuramos o endereço no mapa para posicionar o ponto automaticamente.</Txt>
       <Field label="Nome do ponto" maxLength={POINT_LIMITS.name.max} onChangeText={edit(setName)} placeholder="Ex.: Escola Municipal Centro" required value={name} />
       <Field label="Endereço" maxLength={POINT_LIMITS.address.max} onChangeText={edit(setAddress)} placeholder="Rua, número e cidade" required value={address} />

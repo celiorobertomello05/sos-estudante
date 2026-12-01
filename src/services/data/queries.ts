@@ -71,6 +71,30 @@ async function loadTeamDonations() {
   return byNewest([...pending, ...done]);
 }
 
+/** Teto de atendimentos abertos carregados para a equipe (os mais antigos primeiro). */
+export const TEAM_OPEN_TICKETS_LIMIT = 200;
+
+/**
+ * Atendimentos para a equipe: os abertos (quem espera há mais tempo primeiro),
+ * os respondidos/encerrados mais recentes e os do próprio coletor.
+ */
+async function loadTeamTickets(userId: string) {
+  const db = requireSupabase();
+  const [open, done, own] = await Promise.all([
+    unwrap<TicketRow[]>(
+      db.from("support_tickets").select(TICKET_COLUMNS).eq("status", "open").order("created_at", { ascending: true }).limit(TEAM_OPEN_TICKETS_LIMIT),
+    ),
+    unwrap<TicketRow[]>(
+      db.from("support_tickets").select(TICKET_COLUMNS).neq("status", "open").order("created_at", { ascending: false }).limit(TEAM_HISTORY_LIMIT),
+    ),
+    unwrap<TicketRow[]>(
+      db.from("support_tickets").select(TICKET_COLUMNS).eq("user_id", userId).order("created_at", { ascending: false }).limit(TEAM_HISTORY_LIMIT),
+    ),
+  ]);
+  const unique = new Map([...open, ...done, ...own].map((row) => [row.id, row]));
+  return byNewest([...unique.values()]);
+}
+
 /** Carrega tudo que o usuário logado pode ver (o RLS filtra no servidor). */
 export async function loadSnapshot(userId: string): Promise<RemoteSnapshot> {
   const db = requireSupabase();
@@ -112,7 +136,7 @@ export async function loadSnapshot(userId: string): Promise<RemoteSnapshot> {
       unwrap<NotificationRow[]>(
         db.from("notifications").select(NOTIFICATION_COLUMNS).order("created_at", { ascending: false }).limit(50),
       ),
-      unwrap<TicketRow[]>(
+      isCollector ? loadTeamTickets(userId) : unwrap<TicketRow[]>(
         db.from("support_tickets").select(TICKET_COLUMNS).order("created_at", { ascending: false }),
       ),
       unwrap<SettingsRow | null>(

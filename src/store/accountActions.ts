@@ -37,7 +37,8 @@ export function createAccountActions(core: StoreCore) {
       const issue = supportAnswerIssue(answer);
       if (issue) throw new Error(`BUSINESS_RULE: ${issue}`);
       const target = data.tickets.find((ticket) => ticket.id === ticketId);
-      if (!target || target.status !== "open") throw new Error("BUSINESS_RULE: Este atendimento já foi respondido.");
+      if (!target) throw new Error("BUSINESS_RULE: Atendimento não encontrado. Atualize a lista e tente novamente.");
+      if (target.status !== "open") throw new Error("BUSINESS_RULE: Este atendimento já foi respondido.");
       if (!isDemo) {
         await api.answerSupportTicket(ticketId, answer.trim());
         return refresh();

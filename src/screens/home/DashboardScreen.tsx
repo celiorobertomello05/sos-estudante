@@ -2,7 +2,7 @@ import { Pressable, View } from "react-native";
 import Screen, { GlassButton, Hero, HeroStat } from "../../components/Screen";
 import { Avatar, ListRow, Notice, Row, Txt } from "../../components/ui";
 import type { UserRole } from "../../domain/models";
-import { inactiveAccountNotice } from "../../domain/rules";
+import { enrollmentHomePrompt, inactiveAccountNotice } from "../../domain/rules";
 import { useNav } from "../../navigation/Navigator";
 import { useApp, useProfile } from "../../store/AppStore";
 import { colors, spacing } from "../../theme";
@@ -26,6 +26,7 @@ export default function DashboardScreen() {
   const inactiveNotice = inactiveAccountNotice(profile.role, profile.status);
   const { subtitle, stats, shortcuts } = dashboardContent[profile.role](app);
   const RoleHome = roleHome[profile.role];
+  const enrollmentPrompt = profile.role === "student" ? enrollmentHomePrompt(app.enrollment) : null;
 
   return (
     <Screen
@@ -66,8 +67,8 @@ export default function DashboardScreen() {
           body={inactiveNotice.body}
         />
       ) : null}
-      {profile.role === "student" && app.enrollment?.status !== "verified" ? (
-        <ListRow icon="school-outline" title="Valide sua matrícula" detail="Necessário para solicitar uniformes e materiais" tone="amber" onPress={() => go({ name: "enrollment" })} />
+      {enrollmentPrompt ? (
+        <ListRow icon="school-outline" title={enrollmentPrompt.title} detail={enrollmentPrompt.detail} tone={enrollmentPrompt.tone} onPress={() => go({ name: "enrollment" })} />
       ) : null}
 
       <Shortcuts items={shortcuts} />

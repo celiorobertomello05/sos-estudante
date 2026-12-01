@@ -1,5 +1,5 @@
 import { categoryLabels } from "../domain/labels";
-import type { RequestItem, RequestStatus } from "../domain/models";
+import type { ItemCategory, RequestItem, RequestStatus } from "../domain/models";
 
 export function itemsSummary(items: readonly RequestItem[]) {
   return items
@@ -10,6 +10,22 @@ export function itemsSummary(items: readonly RequestItem[]) {
       return `${quantity}× ${category} ${size}`.trim();
     })
     .join(" + ");
+}
+
+/** Categorias de nome feminino, para a concordância de "pronta/pronto". */
+const feminineCategories: readonly ItemCategory[] = ["camisa", "calca", "jaqueta"];
+
+/**
+ * Título do aviso de retirada com os itens reais do pedido: um único item vira
+ * "2× Camisa pronta para retirada"; vários itens, "Pedido pronto para retirada".
+ */
+export function readyForPickupTitle(items: readonly RequestItem[]) {
+  if (items.length !== 1) return "Pedido pronto para retirada";
+  const [item] = items;
+  const quantity = item.quantityApproved || item.quantityRequested;
+  const category = categoryLabels[item.category].replace(" escolar", "");
+  const ready = feminineCategories.includes(item.category) ? "pronta" : "pronto";
+  return `${quantity}× ${category} ${ready} para retirada`;
 }
 
 /** Rótulos da próxima ação operacional; as transições válidas ficam no domínio. */

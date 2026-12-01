@@ -5,6 +5,9 @@ interface PointWithStatus {
   active: boolean;
 }
 
+/** Selo de ponto inativo: o mesmo no cartão e no formulário da equipe. */
+export const inactivePointBadge = { label: "Inativo", tone: "rose" } as const;
+
 /** Só os pontos ativos (escolha de ponto em pedidos e doações, mapa). */
 export function activePoints<T extends PointWithStatus>(points: readonly T[]): T[] {
   return points.filter((point) => point.active);

@@ -97,3 +97,30 @@ export function validateRequestItems(items: RequestItem[]): string | null {
 export function isValidPickupCode(value: string) {
   return new RegExp(`^\\d{${RULES.pickupCodeLength}}$`).test(value);
 }
+
+/**
+ * Última etapa da linha do tempo garantidamente concluída em cada situação
+ * (índice em REQUEST_STEPS). Cancelado não avança nenhuma etapa.
+ */
+const lastStepReachedByStatus: Record<RequestStatus, number> = {
+  in_review: 0,
+  approved: 1,
+  separating: 2,
+  ready: 4,
+  delivered: 5,
+  cancelled: -1,
+};
+
+/**
+ * Etapas da linha do tempo com a marcação de concluída. Uma etapa anterior a
+ * outra já concluída (ou ao ponto em que o pedido está) também está concluída,
+ * mesmo que o evento dela não tenha data registrada.
+ */
+export function requestTimelineSteps(
+  timeline: readonly { label: string; at?: string }[],
+  status: RequestStatus,
+): { label: string; at?: string; done: boolean }[] {
+  const lastWithDate = timeline.reduce((last, step, index) => (step.at ? index : last), -1);
+  const reached = Math.max(lastWithDate, lastStepReachedByStatus[status]);
+  return timeline.map((step, index) => ({ label: step.label, at: step.at, done: index <= reached }));
+}

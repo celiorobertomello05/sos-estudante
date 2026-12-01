@@ -51,3 +51,12 @@ export function pointInputIssue(raw: PointInput): string | null {
 export function pointGeocodeQuery(input: Pick<PointInput, "address" | "district">): string {
   return `${clean(input.address)}, ${clean(input.district)}, Brasil`;
 }
+
+/** Se o endereço ou o bairro mudaram (só então é preciso localizar o ponto de novo). */
+export function pointAddressChanged(
+  previous: Pick<PointInput, "address" | "district">,
+  next: Pick<PointInput, "address" | "district">,
+): boolean {
+  const key = (input: Pick<PointInput, "address" | "district">) => pointGeocodeQuery(input).toLowerCase();
+  return key(previous) !== key(next);
+}
