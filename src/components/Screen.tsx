@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useState } from "react";
@@ -84,8 +84,9 @@ export default function Screen({
                 colors={[colors.brand600]}
                 onRefresh={async () => {
                   setRefreshing(true);
-                  await app.refresh();
+                  const result = await app.refresh();
                   setRefreshing(false);
+                  if (!result.ok) Alert.alert("Não foi possível atualizar", result.error);
                 }}
                 refreshing={refreshing}
               />

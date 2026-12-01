@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Linking, View } from "react-native";
+import { View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Brand from "../../components/Brand";
 import Screen from "../../components/Screen";
 import { Button, Card, Row, Txt } from "../../components/ui";
 import { env } from "../../config/env";
 import { colors, spacing } from "../../theme";
+import { openUrlSafely } from "../../utils/links";
 
 const steps = [
   { icon: "heart-outline", title: "Doadores", body: "Entregam uniformes e materiais em bom estado nos pontos parceiros." },
@@ -78,7 +79,7 @@ export function AboutScreen() {
       <Card>
         <Txt variant="h2">Fale com a gente</Txt>
         <Txt variant="small">Dúvidas, sugestões ou pedidos sobre seus dados: use a Central de ajuda ou escreva para o e-mail de suporte.</Txt>
-        <Button icon="mail-outline" label={env.supportEmail} onPress={() => Linking.openURL(`mailto:${env.supportEmail}`)} variant="ghost" />
+        <Button icon="mail-outline" label={env.supportEmail} onPress={() => openUrlSafely(`mailto:${env.supportEmail}`, `Escreva para ${env.supportEmail}.`)} variant="ghost" />
       </Card>
 
       <Txt center variant="small">

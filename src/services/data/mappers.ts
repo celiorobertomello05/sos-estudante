@@ -2,6 +2,7 @@
 import type { AppNotification, CollectionPoint, Donation, EnrollmentSubmission, ItemCategory, Profile, StockItem, StockMovement, SupportRequest, UserSettings } from "../../domain/models";
 import { categoryLabels } from "../../domain/labels";
 import { REQUEST_STEPS } from "../../domain/rules";
+import { openNowFor } from "../../domain/schedule";
 import type { ProfileRow, EnrollmentRow, CollectionPointRow, StockItemRow, DonationRow, RequestRow, StockMovementRow, NotificationRow, SettingsRow } from "./rows";
 
 export const toProfile = (r: ProfileRow & { role: Profile["role"] }): Profile => ({
@@ -39,7 +40,7 @@ export const toPoint = (r: CollectionPointRow): CollectionPoint => ({
   district: r.district,
   distanceKm: Number(r.distance_km ?? 0),
   hours: r.hours,
-  openNow: r.open_now,
+  openNow: openNowFor(r.hours, r.open_now),
   rating: Number(r.rating),
   capacity: r.capacity,
   latitude: r.latitude,

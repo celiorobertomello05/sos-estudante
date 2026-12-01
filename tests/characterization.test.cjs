@@ -1259,3 +1259,22 @@ test("calendário: cada perfil vê as próprias datas, próximas antes das anter
   assert.deepEqual(equipe.filter((e) => !e.past).map((e) => e.id), ["d-d1", "r-r1"]);
   assert.equal(equipe[0].title, "Entrega de Ana: 3× Agasalho");
 });
+
+test("ponto aberto agora segue o horário de funcionamento", () => {
+  // Quarta, 15/07/2026.
+  assert.equal(schedule.openNowFor("Seg–Sex 7h–18h", false, new Date(2026, 6, 15, 10, 0)), true);
+  assert.equal(schedule.openNowFor("Seg–Sex 7h–18h", true, new Date(2026, 6, 15, 18, 0)), false);
+  assert.equal(schedule.openNowFor("Seg–Sex 7h–18h", true, new Date(2026, 6, 18, 10, 0)), false);
+  // Texto não interpretável mantém o valor salvo.
+  assert.equal(schedule.openNowFor("Horário a combinar", true), true);
+  assert.equal(schedule.openNowFor(null, false), false);
+});
+
+test("alta demanda conta pedidos em aberto por ponto", () => {
+  const pedidos = [
+    { pointId: "p1", status: "pending" }, { pointId: "p1", status: "approved" }, { pointId: "p1", status: "ready" },
+    { pointId: "p1", status: "delivered" }, { pointId: "p2", status: "pending" }, { pointId: "p2", status: "cancelled" },
+  ];
+  assert.deepEqual([...statistics.highDemandPointIds(pedidos)], ["p1"]);
+  assert.deepEqual([...statistics.highDemandPointIds(pedidos, 1)].sort(), ["p1", "p2"]);
+});

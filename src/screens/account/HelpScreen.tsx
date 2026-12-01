@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Linking, Pressable, View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Screen from "../../components/Screen";
 import { Button, Card, Divider, Field, ListRow, Pill, Txt } from "../../components/ui";
@@ -8,6 +8,7 @@ import { useApp } from "../../store/AppStore";
 import { colors, spacing } from "../../theme";
 import { formatDate } from "../../utils/format";
 import { cleanText } from "../../utils/validation";
+import { openUrlSafely } from "../../utils/links";
 import { styles } from "./styles";
 
 const faq = [
@@ -81,7 +82,7 @@ export function HelpScreen() {
         <Field label="Assunto" maxLength={80} onChangeText={setSubject} value={subject} />
         <Field label="Mensagem" maxLength={1000} multiline onChangeText={setMessage} value={message} />
         <Button label="Enviar mensagem" loading={loading} onPress={send} />
-        <Button icon="mail-outline" label={env.supportEmail} onPress={() => Linking.openURL(`mailto:${env.supportEmail}`)} variant="ghost" />
+        <Button icon="mail-outline" label={env.supportEmail} onPress={() => openUrlSafely(`mailto:${env.supportEmail}`, `Escreva para ${env.supportEmail}.`)} variant="ghost" />
       </Card>
       {app.tickets.length ? (
         <>
