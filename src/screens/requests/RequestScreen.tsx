@@ -7,7 +7,7 @@ import { Avatar, Button, Card, Chips, Field, ListRow, Notice, OptionCard, Pill, 
 import { categoryLabels } from "../../domain/labels";
 import type { ItemCategory, RequestItem } from "../../domain/models";
 import { sizesByCategory } from "../../domain/catalog";
-import { RULES, isOpenRequest } from "../../domain/rules";
+import { RULES, availableStockByCategory, isOpenRequest } from "../../domain/rules";
 import { activePoints } from "../../domain/pointVisibility";
 import { useNav, useRouteParams } from "../../navigation/Navigator";
 import { useApp, useProfile } from "../../store/AppStore";
@@ -30,7 +30,9 @@ export function RequestScreen() {
   const [loading, setLoading] = useState(false);
   const profile = useProfile();
   const verified = app.enrollment?.status === "verified";
-  const available = (c: ItemCategory) => app.stock.filter((s) => s.category === c).reduce((sum, s) => sum + s.quantity, 0);
+  // Saldo livre: o estoque menos o que já está reservado por pedidos aprovados.
+  const free = useMemo(() => availableStockByCategory(app.stock, app.requests), [app.stock, app.requests]);
+  const available = (c: ItemCategory) => free[c] ?? 0;
   const maxQty = Math.max(1, Math.min(RULES.maxQuantityPerItem, available(category)));
   const openCount = app.requests.filter((r) => isOpenRequest(r.status)).length;
 

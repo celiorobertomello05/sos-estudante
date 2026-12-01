@@ -1,3 +1,4 @@
+import { geocodeFallbackQueries, type GeoCoordinates } from "../domain/location";
 import type { LocationResult } from "./locationService.types";
 
 export type { LocationResult } from "./locationService.types";
@@ -22,16 +23,32 @@ export function requestCurrentLocation(): Promise<LocationResult> {
   });
 }
 
-export async function geocodeAddress(query: string): Promise<LocationResult> {
+/** Política de uso do Nominatim: no máximo uma consulta por segundo. */
+const NOMINATIM_INTERVAL_MS = 1100;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function searchNominatim(query: string): Promise<GeoCoordinates | null> {
+  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(query)}`;
+  const response = await fetch(url, { headers: { Accept: "application/json", "Accept-Language": "pt-BR" } });
+  if (!response.ok) throw new Error(String(response.status));
+  const [first] = (await response.json()) as { lat: string; lon: string }[];
+  return first ? { latitude: Number(first.lat), longitude: Number(first.lon) } : null;
+}
+
+/**
+ * Tenta o endereço completo, depois sem o número e, por fim, só bairro e
+ * cidade. `notFoundMessage` vem de quem chama (perfil, cadastro de ponto…).
+ */
+export async function geocodeAddress(query: string, notFoundMessage: string): Promise<LocationResult> {
   try {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(query)}`;
-    const response = await fetch(url, { headers: { Accept: "application/json", "Accept-Language": "pt-BR" } });
-    if (!response.ok) throw new Error(String(response.status));
-    const [first] = (await response.json()) as { lat: string; lon: string }[];
-    if (!first) {
-      return { ok: false, reason: "unavailable", message: "Não encontramos esse endereço no mapa. Confira os dados no seu perfil." };
+    const attempts = geocodeFallbackQueries(query);
+    for (const [index, attempt] of attempts.entries()) {
+      if (index > 0) await wait(NOMINATIM_INTERVAL_MS);
+      const coordinates = await searchNominatim(attempt);
+      if (coordinates) return { ok: true, coordinates };
     }
-    return { ok: true, coordinates: { latitude: Number(first.lat), longitude: Number(first.lon) } };
+    return { ok: false, reason: "unavailable", message: notFoundMessage };
   } catch {
     return { ok: false, reason: "unavailable", message: "Não foi possível localizar esse endereço agora. Tente novamente." };
   }

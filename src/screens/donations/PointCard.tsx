@@ -3,6 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import Photo from "../../components/Photo";
 import { Card, Pill, ProgressBar, Row, Txt } from "../../components/ui";
 import type { CollectionPoint } from "../../domain/models";
+import { inactivePointBadge } from "../../domain/pointVisibility";
 import { colors, spacing } from "../../theme";
 import { openUrlSafely } from "../../utils/links";
 import { styles } from "./styles";
@@ -37,7 +38,7 @@ export function PointCard({ point, distanceKm, onEdit }: { point: CollectionPoin
           {point.active ? (
             <Pill label={point.openNow ? "Aberto" : "Fechado"} tone={point.openNow ? "brand" : "neutral"} />
           ) : (
-            <Pill label="Inativo" tone="rose" />
+            <Pill label={inactivePointBadge.label} tone={inactivePointBadge.tone} />
           )}
         </Row>
         <Row gap={spacing.md}>

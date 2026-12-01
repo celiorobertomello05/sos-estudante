@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { Platform } from "react-native";
 import PointsMap from "../../components/PointsMap";
 import Screen from "../../components/Screen";
 import { Button, Chips, EmptyState, Field, Notice, Txt } from "../../components/ui";
@@ -31,7 +30,6 @@ export function PointsScreen() {
   const [origin, setOrigin] = useState<SearchOrigin | "none">(restored ? "current" : "none");
   const [coords, setCoords] = useState<GeoCoordinates | null>(restored);
   const [originError, setOriginError] = useState<string | null>(null);
-  const isWeb = Platform.OS === "web";
 
   const chooseOrigin = async (next: SearchOrigin | "none") => {
     if (next === "none") return;
@@ -75,33 +73,28 @@ export function PointsScreen() {
         points={onMap}
         userLocation={coords ?? undefined}
       />
-      {isWeb ? (
-        <Notice body="A busca por distância (onde estou, casa ou escola) funciona no aplicativo Android e iOS." title="Visualização web" />
-      ) : (
+      {/* Na web também: geolocalização do navegador e endereço pelo OpenStreetMap. */}
+      <Txt variant="label">Buscar a partir de</Txt>
+      <Chips
+        onChange={chooseOrigin}
+        options={ORIGINS.filter((o) => app.canUseOrigin(o)).map((o) => ({ value: o, label: originLabels[o].option }))}
+        value={origin}
+      />
+      {coords ? (
         <>
-          <Txt variant="label">Buscar a partir de</Txt>
+          <Txt variant="label">Raio de busca</Txt>
           <Chips
-            onChange={chooseOrigin}
-            options={ORIGINS.filter((o) => app.canUseOrigin(o)).map((o) => ({ value: o, label: originLabels[o].option }))}
-            value={origin}
+            onChange={(v) => setRadius(Number(v))}
+            options={RADIUS_OPTIONS_KM.map((km) => ({ value: String(km), label: `${km} km` }))}
+            value={String(radius)}
           />
-          {coords ? (
-            <>
-              <Txt variant="label">Raio de busca</Txt>
-              <Chips
-                onChange={(v) => setRadius(Number(v))}
-                options={RADIUS_OPTIONS_KM.map((km) => ({ value: String(km), label: `${km} km` }))}
-                value={String(radius)}
-              />
-            </>
-          ) : null}
-          {app.locationStatus === "loading" ? <Txt variant="small">Localizando…</Txt> : null}
-          {originError ? <Notice body={originError} title="Não foi possível usar essa origem" tone="amber" /> : null}
-          {!coords && !originError ? (
-            <Notice body="Escolha onde estou, casa ou escola para ver os pontos dentro do raio de busca." title="Encontre o ponto mais perto" />
-          ) : null}
         </>
-      )}
+      ) : null}
+      {app.locationStatus === "loading" ? <Txt variant="small">Localizando…</Txt> : null}
+      {originError ? <Notice body={originError} title="Não foi possível usar essa origem" tone="amber" /> : null}
+      {!coords && !originError ? (
+        <Notice body="Escolha onde estou, casa ou escola para ver os pontos dentro do raio de busca." title="Encontre o ponto mais perto" />
+      ) : null}
       <Field label="Buscar" onChangeText={setQuery} placeholder="Nome ou bairro" value={query} />
       <Chips
         onChange={setFilter}

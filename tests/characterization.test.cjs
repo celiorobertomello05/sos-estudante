@@ -1443,3 +1443,95 @@ test("erros: CPF/CNPJ repetido vira mensagem amigável", () => {
   );
   assert.match(errors.friendlyErrorMessage(new Error("Database error saving new user")), /CPF\/CNPJ já está cadastrado/);
 });
+
+test("aviso de retirada mostra os itens reais do pedido", () => {
+  const camisas = [{ category: "camisa", size: "M", quantityRequested: 2, quantityApproved: 2 }];
+  assert.equal(requestPresentation.readyForPickupTitle(camisas), "2× Camisa pronta para retirada");
+  assert.equal(
+    requestPresentation.readyForPickupTitle([{ category: "agasalho", size: "M", quantityRequested: 1, quantityApproved: 0 }]),
+    "1× Agasalho pronto para retirada",
+  );
+  assert.equal(
+    requestPresentation.readyForPickupTitle([...camisas, { category: "kit", size: "Único", quantityRequested: 1, quantityApproved: 1 }]),
+    "Pedido pronto para retirada",
+  );
+});
+
+test("itens disponíveis descontam o estoque reservado por pedidos aprovados", () => {
+  const stock = [
+    { category: "camisa", quantity: 5 },
+    { category: "camisa", quantity: 3 },
+    { category: "calca", quantity: 1 },
+  ];
+  const item = (category, quantityApproved) => ({ category, size: "M", quantityRequested: quantityApproved, quantityApproved });
+  const requests = [
+    { id: "a", status: "approved", items: [item("camisa", 2)] },
+    { id: "b", status: "in_review", items: [item("camisa", 4)] },
+    { id: "c", status: "delivered", items: [item("camisa", 1)] },
+    { id: "d", status: "ready", items: [item("calca", 3)] },
+  ];
+  assert.deepEqual(rules.availableStockByCategory(stock, requests), { camisa: 6, calca: 0 });
+  assert.equal(rules.totalAvailableStock(stock, requests), 6);
+  assert.equal(rules.totalAvailableStock(stock, []), 9);
+});
+
+test("linha do tempo marca concluídas as etapas anteriores à atual", () => {
+  const timeline = rules.REQUEST_STEPS.map((label) => ({ label, at: label === "Pronto para retirada" ? "2026-12-01T10:00:00Z" : undefined }));
+  const done = (status, steps = timeline) => rules.requestTimelineSteps(steps, status).map((step) => step.done);
+  assert.deepEqual(done("ready"), [true, true, true, true, true, false]);
+  const empty = rules.REQUEST_STEPS.map((label) => ({ label }));
+  assert.deepEqual(done("in_review", empty), [true, false, false, false, false, false]);
+  assert.deepEqual(done("approved", empty), [true, true, false, false, false, false]);
+  assert.deepEqual(done("separating", empty), [true, true, true, false, false, false]);
+  assert.deepEqual(done("delivered", empty), [true, true, true, true, true, true]);
+  assert.deepEqual(done("cancelled", empty), [false, false, false, false, false, false]);
+});
+
+test("início do estudante mostra a situação real da matrícula", () => {
+  assert.equal(rules.enrollmentHomePrompt(null).title, "Valide sua matrícula");
+  assert.equal(rules.enrollmentHomePrompt({ status: "pending" }).title, "Matrícula em análise");
+  const recusada = rules.enrollmentHomePrompt({ status: "rejected", reviewNote: "Documento ilegível." });
+  assert.equal(recusada.title, "Matrícula recusada");
+  assert.match(recusada.detail, /Documento ilegível\./);
+  assert.match(recusada.detail, /reenviar/);
+  assert.equal(rules.enrollmentHomePrompt({ status: "verified" }), null);
+});
+
+test("geocodificação tenta sem o número e depois só bairro e cidade", () => {
+  assert.deepEqual(location.geocodeFallbackQueries("Rua X, 100, Mogi das Cruzes"), [
+    "Rua X, 100, Mogi das Cruzes",
+    "Rua X, Mogi das Cruzes",
+    "Mogi das Cruzes",
+  ]);
+  assert.deepEqual(location.geocodeFallbackQueries("Rua X 100, Centro, Brasil"), [
+    "Rua X 100, Centro, Brasil",
+    "Rua X, Centro, Brasil",
+    "Centro, Brasil",
+  ]);
+  assert.deepEqual(location.geocodeFallbackQueries("Rua das Flores, 08700-000, Brasil"), [
+    "Rua das Flores, 08700-000, Brasil",
+    "08700-000, Brasil",
+  ]);
+  assert.deepEqual(location.geocodeFallbackQueries("Escola Estadual Central, Brasil"), ["Escola Estadual Central, Brasil"]);
+  const web = fs.readFileSync(path.join(projectRoot, "src/services/locationService.ts"), "utf8");
+  const native = fs.readFileSync(path.join(projectRoot, "src/services/locationService.native.ts"), "utf8");
+  assert.match(web, /geocodeFallbackQueries\(query\)/);
+  for (const source of [web, native]) assert.doesNotMatch(source, /Confira os dados no seu perfil/);
+});
+
+test("edição de ponto só localiza de novo quando o endereço muda; selo Inativo único", () => {
+  const pointRegistration = require(path.join(compiledRoot, "src/domain/pointRegistration.js"));
+  const atual = { address: "Rua A, 10", district: "Centro" };
+  assert.equal(pointRegistration.pointAddressChanged(atual, { address: " rua a,  10 ", district: "centro" }), false);
+  assert.equal(pointRegistration.pointAddressChanged(atual, { address: "Rua A, 12", district: "Centro" }), true);
+  assert.equal(pointRegistration.pointAddressChanged(atual, { address: "Rua A, 10", district: "Vila Nova" }), true);
+  assert.deepEqual(pointVisibility.inactivePointBadge, { label: "Inativo", tone: "rose" });
+});
+
+test("equipe carrega atendimentos com limite e mensagem própria para ticket ausente", () => {
+  const queries = fs.readFileSync(path.join(projectRoot, "src/services/data/queries.ts"), "utf8");
+  assert.match(queries, /eq\("status", "open"\)[^\n]*\.limit\(TEAM_OPEN_TICKETS_LIMIT\)/);
+  assert.match(queries, /neq\("status", "open"\)[^\n]*\.limit\(TEAM_HISTORY_LIMIT\)/);
+  const account = fs.readFileSync(path.join(projectRoot, "src/store/accountActions.ts"), "utf8");
+  assert.match(account, /if \(!target\) throw new Error\("BUSINESS_RULE: Atendimento não encontrado/);
+});

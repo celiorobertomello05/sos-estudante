@@ -13,6 +13,9 @@ import BottomNav from "./BottomNav";
 import { FocusChainProvider } from "./ui/FocusChain";
 import { Txt } from "./ui";
 
+/** Folga extra no fim do conteúdo das telas com barra de abas (botão central elevado + respiro). */
+const TAB_BAR_CLEARANCE = 56;
+
 /**
  * Estrutura padrão de tela: cabeçalho com voltar, conteúdo rolável centralizado
  * (largura máxima em tablets), rodapé fixo opcional e barra inferior.
@@ -51,6 +54,8 @@ export default function Screen({
   const defaultBack = () => (target === "home" ? nav.reset({ name: "dashboard" }) : nav.back());
   const onBack = typeof back === "function" ? back : defaultBack;
 
+  // Com a barra de abas, o fim da lista precisa passar do botão central (que sobe acima da barra).
+  const bottomSpace = spacing.xxl + (tabs ? TAB_BAR_CLEARANCE : 0);
   const body = (
     <View style={[styles.content, padded && styles.padded, { gap }]}>{children}</View>
   );
@@ -75,7 +80,7 @@ export default function Screen({
       ) : null}
       {scroll ? (
         <ScrollView
-          contentContainerStyle={{ paddingBottom: spacing.xxl, paddingTop: hero ? 0 : (title === undefined ? insets.top : 0) + (padded ? spacing.lg : 0) }}
+          contentContainerStyle={{ paddingBottom: bottomSpace, paddingTop: hero ? 0 : (title === undefined ? insets.top : 0) + (padded ? spacing.lg : 0) }}
           keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
           keyboardShouldPersistTaps="handled"
           refreshControl={
