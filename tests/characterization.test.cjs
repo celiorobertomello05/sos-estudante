@@ -1501,12 +1501,20 @@ test("geocodificação tenta sem o número e depois só bairro e cidade", () => 
   assert.deepEqual(location.geocodeFallbackQueries("Rua X, 100, Mogi das Cruzes"), [
     "Rua X, 100, Mogi das Cruzes",
     "Rua X, Mogi das Cruzes",
-    "Mogi das Cruzes",
   ]);
+  // Sem cidade, nunca cai para só o bairro (casaria com qualquer cidade do país).
   assert.deepEqual(location.geocodeFallbackQueries("Rua X 100, Centro, Brasil"), [
     "Rua X 100, Centro, Brasil",
     "Rua X, Centro, Brasil",
-    "Centro, Brasil",
+  ]);
+  assert.deepEqual(location.geocodeFallbackQueries("Rua X, 100, Centro, Brasil"), [
+    "Rua X, 100, Centro, Brasil",
+    "Rua X, Centro, Brasil",
+  ]);
+  assert.deepEqual(location.geocodeFallbackQueries("Rua X, 100, Centro, Mogi das Cruzes, Brasil"), [
+    "Rua X, 100, Centro, Mogi das Cruzes, Brasil",
+    "Rua X, Centro, Mogi das Cruzes, Brasil",
+    "Centro, Mogi das Cruzes, Brasil",
   ]);
   assert.deepEqual(location.geocodeFallbackQueries("Rua das Flores, 08700-000, Brasil"), [
     "Rua das Flores, 08700-000, Brasil",

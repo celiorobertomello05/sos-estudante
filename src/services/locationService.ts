@@ -28,10 +28,14 @@ const NOMINATIM_INTERVAL_MS = 1100;
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function searchNominatim(query: string): Promise<GeoCoordinates | null> {
+async function searchNominatim(query: string, isFirstAttempt: boolean): Promise<GeoCoordinates | null> {
   const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=${encodeURIComponent(query)}`;
   const response = await fetch(url, { headers: { Accept: "application/json", "Accept-Language": "pt-BR" } });
-  if (!response.ok) throw new Error(String(response.status));
+  // Nas tentativas seguintes, uma resposta de erro vale como "não encontrado" e segue para a próxima.
+  if (!response.ok) {
+    if (isFirstAttempt) throw new Error(String(response.status));
+    return null;
+  }
   const [first] = (await response.json()) as { lat: string; lon: string }[];
   return first ? { latitude: Number(first.lat), longitude: Number(first.lon) } : null;
 }
@@ -45,7 +49,7 @@ export async function geocodeAddress(query: string, notFoundMessage: string): Pr
     const attempts = geocodeFallbackQueries(query);
     for (const [index, attempt] of attempts.entries()) {
       if (index > 0) await wait(NOMINATIM_INTERVAL_MS);
-      const coordinates = await searchNominatim(attempt);
+      const coordinates = await searchNominatim(attempt, index === 0);
       if (coordinates) return { ok: true, coordinates };
     }
     return { ok: false, reason: "unavailable", message: notFoundMessage };

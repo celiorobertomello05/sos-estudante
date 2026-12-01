@@ -46,6 +46,8 @@ export function geocodeFallbackQueries(query: string): string[] {
   const withoutNumber = parts.map(withoutHouseNumber).filter(Boolean);
   const withoutStreet = withoutNumber.slice(1);
   const candidates = [parts.join(", "), withoutNumber.join(", ")];
-  if (withoutStreet.some((part) => part.toLowerCase() !== "brasil")) candidates.push(withoutStreet.join(", "));
+  // Só sem a rua quando sobra bairro + cidade (ou um CEP): um bairro sozinho casaria com qualquer cidade do país.
+  const meaningful = withoutStreet.filter((part) => part.toLowerCase() !== "brasil");
+  if (meaningful.length >= 2 || meaningful.some((part) => CEP_PATTERN.test(part))) candidates.push(withoutStreet.join(", "));
   return [...new Set(candidates.filter(Boolean))];
 }
