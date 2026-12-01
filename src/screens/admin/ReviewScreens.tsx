@@ -101,7 +101,7 @@ function CollectorReviewCard({ review }: { review: PendingCollectorReview }) {
     Alert.alert(
       decision === "approve" ? "Aprovar voluntário?" : "Recusar cadastro?",
       decision === "approve"
-        ? `${review.fullName} terá acesso à triagem, ao estoque, às entregas e aos documentos em revisão.`
+        ? `${review.fullName} terá acesso à triagem, ao estoque e às entregas.`
         : "A conta ficará bloqueada para as ações da equipe.",
       [
         { text: "Cancelar", style: "cancel" },
