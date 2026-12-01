@@ -330,7 +330,7 @@ begin
 
   select * into v_profile from public.profiles where id = p_profile_id for update;
   if not found or v_profile.role is distinct from 'collector' or v_profile.status <> 'pending' then
-    raise exception 'BUSINESS_RULE: Este cadastro de coletor já foi revisado.';
+    raise exception 'BUSINESS_RULE: Este cadastro de voluntário já foi revisado.';
   end if;
 
   update public.profiles
@@ -339,7 +339,7 @@ begin
 
   if p_decision = 'approve' then
     perform public.notify(p_profile_id, 'Cadastro aprovado',
-      'Seu cadastro de coletor foi aprovado. As ações da equipe já estão liberadas.', 'success');
+      'Seu cadastro de voluntário foi aprovado. As ações da equipe já estão liberadas.', 'success');
   end if;
   perform public.audit('review_collector', 'profiles', p_profile_id::text,
     jsonb_build_object('decision', p_decision));

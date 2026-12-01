@@ -30,7 +30,7 @@ export function createAccountActions(core: StoreCore) {
       return ticket.protocol;
     });
 
-  /** Resposta da equipe (coletor ativo). O autor é avisado por notificação. */
+  /** Resposta da equipe (administrador ativo). O autor é avisado por notificação. */
   const answerTicket = (ticketId: string, answer: string) =>
     run(async () => {
       ensureActiveAccount();
