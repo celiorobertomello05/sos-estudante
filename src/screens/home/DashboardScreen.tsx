@@ -8,6 +8,7 @@ import { useApp, useProfile } from "../../store/AppStore";
 import { colors, spacing } from "../../theme";
 import { firstName } from "../../utils/format";
 import { dashboardContent } from "./dashboardContent";
+import { AdminHome } from "./AdminHome";
 import { CollectorHome, DonorHome, StudentHome } from "./RoleHomes";
 import { Shortcuts } from "./Shortcuts";
 
@@ -16,6 +17,7 @@ const roleHome: Record<UserRole, () => React.JSX.Element> = {
   student: StudentHome,
   donor: DonorHome,
   collector: CollectorHome,
+  admin: AdminHome,
 };
 
 export default function DashboardScreen() {

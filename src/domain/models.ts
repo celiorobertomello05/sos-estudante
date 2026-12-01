@@ -4,7 +4,8 @@
  * Separação → Distribuição → Entrega com código de verificação.
  */
 
-export type UserRole = "student" | "donor" | "collector";
+/** `admin` nunca nasce pelo cadastro: é promovido manualmente no banco. */
+export type UserRole = "student" | "donor" | "collector" | "admin";
 export type AccountStatus = "active" | "pending" | "blocked";
 export type DonorKind = "individual" | "company";
 

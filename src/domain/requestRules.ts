@@ -50,6 +50,14 @@ export function isAwaitingTriage(status: DonationStatus) {
   return donationStatusesAwaitingTriage.includes(status);
 }
 
+/** O que fica indisponível para cada papel enquanto o cadastro está em análise. */
+const pendingOperations: Record<UserRole, string> = {
+  student: "As solicitações de itens",
+  donor: "O agendamento de doações",
+  collector: "As operações de triagem e entrega",
+  admin: "As validações e a gestão de pontos e atendimentos",
+};
+
 /**
  * Explica a uma conta não ativa por que as operações estão indisponíveis.
  * Retorna `null` para conta ativa. É experiência de uso: o servidor continua
@@ -63,15 +71,9 @@ export function inactiveAccountNotice(role: UserRole, status: AccountStatus): { 
       body: "As operações estão suspensas para esta conta. Fale com o suporte em Ajuda para entender o motivo.",
     };
   }
-  const operations =
-    role === "collector"
-      ? "As operações de triagem e entrega"
-      : role === "donor"
-        ? "O agendamento de doações"
-        : "As solicitações de itens";
   return {
     title: "Cadastro em análise",
-    body: `${operations} serão liberadas após a aprovação da instituição.`,
+    body: `${pendingOperations[role]} serão liberadas após a aprovação da instituição.`,
   };
 }
 

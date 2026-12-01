@@ -14,9 +14,10 @@ export function activePoints<T extends PointWithStatus>(points: readonly T[]): T
 }
 
 /**
- * Pontos que cada papel vê nas listas: o coletor gerencia todos (inclusive os
- * inativos, com selo "Inativo"); estudante e doador veem só os ativos.
+ * Pontos que cada papel vê nas listas: o admin gerencia todos e o coletor
+ * também os enxerga (inclusive os inativos, com selo "Inativo"); estudante e
+ * doador veem só os ativos.
  */
 export function visiblePointsFor<T extends PointWithStatus>(role: UserRole | null | undefined, points: readonly T[]): T[] {
-  return role === "collector" ? [...points] : activePoints(points);
+  return role === "collector" || role === "admin" ? [...points] : activePoints(points);
 }

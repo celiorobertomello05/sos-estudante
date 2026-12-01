@@ -62,6 +62,14 @@ export const demoProfiles: Record<UserRole, Profile> = {
     email: "roberta.souza@example.com",
     phone: "11900000003",
   },
+  admin: {
+    id: "demo-admin",
+    role: "admin",
+    status: "active",
+    fullName: "Helena Martins",
+    email: "helena.martins@example.com",
+    phone: "11900000004",
+  },
 };
 
 export const demoEnrollment: Enrollment = {

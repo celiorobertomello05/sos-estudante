@@ -44,7 +44,7 @@ export function PointsScreen() {
     }
   };
 
-  const isCollector = app.role === "collector";
+  const canManage = app.role === "admin";
   // Estudante e doador veem só pontos ativos; o coletor vê todos para gerenciar.
   const listed = useMemo(() => visiblePointsFor(app.role, app.points), [app.role, app.points]);
   const onMap = useMemo(() => activePoints(app.points), [app.points]);
@@ -67,7 +67,7 @@ export function PointsScreen() {
 
   return (
     <Screen tabs title="Locais de retirada">
-      {isCollector ? <Button icon="add-circle-outline" label="Cadastrar ponto de coleta" onPress={() => go({ name: "point-new" })} variant="ghost" /> : null}
+      {canManage ? <Button icon="add-circle-outline" label="Cadastrar ponto de coleta" onPress={() => go({ name: "point-new" })} variant="ghost" /> : null}
       <PointsMap
         caption={onMap.length ? `${onMap.length} pontos de coleta ativos` : undefined}
         points={onMap}
@@ -123,7 +123,7 @@ export function PointsScreen() {
         <PointCard
           distanceKm={distanceKm}
           key={point.id}
-          onEdit={isCollector ? () => go({ name: "point-edit", id: point.id }) : undefined}
+          onEdit={canManage ? () => go({ name: "point-edit", id: point.id }) : undefined}
           point={point}
         />
       ))}

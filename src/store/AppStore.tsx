@@ -43,7 +43,7 @@ function useAppStoreState() {
     if (!env.demoModeEnabled) return;
     setProfile({ ...demoProfiles[role], ...overrides, role });
     setData(demoData(role));
-    setReviews(role === "collector" ? demoPendingReviews : emptyReviews);
+    setReviews(role === "admin" ? demoPendingReviews : emptyReviews);
     setAccountDocuments(["documento-com-foto"]);
     setMode("demo");
   };

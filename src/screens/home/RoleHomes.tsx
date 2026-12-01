@@ -89,7 +89,6 @@ export function CollectorHome() {
       <Grid gap={spacing.sm} minItemWidth={150}>
         <ListRow icon="stats-chart-outline" onPress={() => go({ name: "admin" })} title="Painel" tone="trust" />
         <ListRow icon="map-outline" onPress={() => go({ name: "impact-map" })} title="Mapa" tone="purple" />
-        <ListRow icon="chatbubbles-outline" onPress={() => go({ name: "support-tickets" })} title="Atendimentos" tone="brand" />
       </Grid>
       <SectionTitle action={{ label: "Ver tudo", onPress: () => go({ name: "admin-stock" }) }}>Movimentações recentes</SectionTitle>
       {app.movements.slice(0, 3).map((m) => (

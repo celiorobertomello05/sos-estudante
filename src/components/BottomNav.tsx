@@ -48,6 +48,13 @@ const tabsByRole: Record<UserRole, Tab[]> = {
     { route: { name: "distribution" }, label: "Pedidos", icon: "car-outline", match: ["distribution", "delivery", "request-detail"] },
     profile,
   ],
+  admin: [
+    home,
+    { ...points, match: ["points", "point-new", "point-edit"] },
+    { route: { name: "reviews" }, label: "Validações", icon: "shield-checkmark-outline", match: ["reviews"] },
+    { route: { name: "support-tickets" }, label: "Atendimentos", icon: "chatbubbles-outline", match: ["support-tickets"] },
+    profile,
+  ],
 };
 
 export default function BottomNav({ role }: { role: UserRole }) {
