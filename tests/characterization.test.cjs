@@ -1443,3 +1443,44 @@ test("erros: CPF/CNPJ repetido vira mensagem amigável", () => {
   );
   assert.match(errors.friendlyErrorMessage(new Error("Database error saving new user")), /CPF\/CNPJ já está cadastrado/);
 });
+
+test("servidor: documentos do aluno imutáveis após verificação (migration 20261201140000)", () => {
+  const sql = fs.readFileSync(
+    path.join(projectRoot, "supabase/migrations/20261201140000_documents_immutable.sql"),
+    "utf8",
+  ).replace(/--.*$/gm, "");
+  assert.match(sql, /^begin;/m);
+  assert.match(sql, /^commit;/m);
+  assert.ok(sql.includes('drop policy if exists "documentos próprios" on storage.objects;'));
+  assert.doesNotMatch(sql, /for all/i);
+  const own = /bucket_id = 'documents' and \(storage\.foldername\(name\)\)\[1\] = auth\.uid\(\)::text/;
+  const policy = (name) => {
+    const start = sql.indexOf(`create policy "${name}"`);
+    assert.ok(start >= 0, name);
+    const end = sql.indexOf(";", start);
+    return sql.slice(start, end).replace(/\s+/g, " ");
+  };
+  assert.match(policy("documentos próprios leitura"), /for select to authenticated using/);
+  assert.match(policy("documentos próprios leitura"), own);
+  assert.match(policy("documentos próprios envio"), /for insert to authenticated with check/);
+  assert.match(policy("documentos próprios envio"), own);
+  const notVerified = /not exists \( select 1 from public\.enrollments e where e\.student_id = auth\.uid\(\) and e\.status = 'verified' \)/g;
+  const update = policy("documentos próprios troca antes da verificação");
+  assert.match(update, /for update to authenticated using/);
+  assert.equal(update.match(notVerified)?.length, 2, "using e with check exigem matrícula não verificada");
+  const remove = policy("documentos próprios exclusão antes da verificação");
+  assert.match(remove, /for delete to authenticated using/);
+  assert.equal(remove.match(notVerified)?.length, 1);
+  // A leitura da equipe para revisão continua em outra migration, sem ser removida aqui.
+  assert.doesNotMatch(sql, /documentos em revisão para equipe ativa/);
+});
+
+test("app: documentos enviados sem upsert e com nome único por envio", () => {
+  const source = fs.readFileSync(path.join(projectRoot, "src/services/storageService.ts"), "utf8");
+  assert.doesNotMatch(source, /upsert:\s*true/);
+  assert.match(source, /upsert: bucket !== "documents"/);
+  assert.equal(documents.accountDocumentPath("u1", "documento-com-foto", 1700000000000), "u1/1700000000000-documento-com-foto.jpg");
+  assert.deepEqual(documents.uploadedAccountDocuments(["u1/1700000000000-documento-com-foto.jpg"]), ["documento-com-foto"]);
+  const store = fs.readFileSync(path.join(projectRoot, "src/store/AppStore.tsx"), "utf8");
+  for (const call of store.match(/accountDocumentPath\([^)]*\)/g) ?? []) assert.match(call, /Date\.now\(\)/, call);
+});

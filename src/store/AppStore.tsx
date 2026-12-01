@@ -83,7 +83,7 @@ function useAppStoreState() {
         if (uid) {
           await Promise.all(
             Object.entries(documents).map(([key, uri]) =>
-              uri ? uploadFile("documents", accountDocumentPath(uid, key as AccountDocumentKey), uri, "image/jpeg") : undefined,
+              uri ? uploadFile("documents", accountDocumentPath(uid, key as AccountDocumentKey, Date.now()), uri, "image/jpeg") : undefined,
             ),
           );
           await refresh();
@@ -107,7 +107,7 @@ function useAppStoreState() {
         await api.completeProfile(fields);
         await Promise.all(
           Object.entries(documents).map(([key, uri]) =>
-            uri ? uploadFile("documents", accountDocumentPath(profile.id, key as AccountDocumentKey), uri, "image/jpeg") : undefined,
+            uri ? uploadFile("documents", accountDocumentPath(profile.id, key as AccountDocumentKey, Date.now()), uri, "image/jpeg") : undefined,
           ),
         );
         await refresh();
@@ -125,7 +125,7 @@ function useAppStoreState() {
   const uploadAccountDocument = (key: AccountDocumentKey, uri: string) =>
     run(async () => {
       if (!profile) return;
-      if (!isDemo) await uploadFile("documents", accountDocumentPath(profile.id, key), uri, "image/jpeg");
+      if (!isDemo) await uploadFile("documents", accountDocumentPath(profile.id, key, Date.now()), uri, "image/jpeg");
       setAccountDocuments((current) => (current.includes(key) ? current : [...current, key]));
     });
 
