@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Screen from "../../components/Screen";
+import { useLoadOnce } from "../../components/useLoadOnce";
 import { categoryIcons } from "../../components/icons";
 import { Chips, EmptyState, Field, ListRow, Notice, Pill, Tabs, Txt } from "../../components/ui";
 import { categoryLabels, requestStatusMeta } from "../../domain/labels";
@@ -26,24 +27,13 @@ export function NeedsScreen() {
   const [interests, setInterests] = useState<MyInterest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { loadNeeds } = app;
-
-  useEffect(() => {
-    let active = true;
-    loadNeeds().then((result) => {
-      if (!active) return;
-      setLoading(false);
-      if (!result.ok || !result.value) return setError(result.error ?? "Não foi possível carregar as necessidades.");
-      setError(null);
-      setNeeds(result.value.needs);
-      setInterests(result.value.interests);
-    });
-    return () => {
-      active = false;
-    };
-    // Carrega uma vez ao abrir a tela.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useLoadOnce(app.loadNeeds, (result) => {
+    setLoading(false);
+    if (!result.ok || !result.value) return setError(result.error ?? "Não foi possível carregar as necessidades.");
+    setError(null);
+    setNeeds(result.value.needs);
+    setInterests(result.value.interests);
+  });
 
   const filtered = useMemo(() => filterNeeds(needs, category, query), [needs, category, query]);
 
