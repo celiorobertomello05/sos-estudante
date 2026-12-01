@@ -56,4 +56,17 @@ export const dashboardContent: Record<UserRole, (app: AppStore) => DashboardCont
       { label: "Distribuição", icon: "car-outline", tone: "trust", route: { name: "distribution" } },
     ],
   }),
+  admin: (app) => ({
+    subtitle: "Administração · validações, pontos e atendimentos",
+    stats: [
+      [app.reviews.enrollments.length + app.reviews.collectors.length, "Validações"],
+      [app.tickets.filter((t) => t.status === "open").length, "Atendimentos"],
+      [activePoints(app.points).length, "Pontos ativos"],
+    ],
+    shortcuts: [
+      { label: "Validações", icon: "shield-checkmark-outline", tone: "purple", route: { name: "reviews" } },
+      { label: "Pontos de coleta", icon: "location-outline", tone: "brand", route: { name: "points" } },
+      { label: "Atendimentos", icon: "chatbubbles-outline", tone: "trust", route: { name: "support-tickets" } },
+    ],
+  }),
 };

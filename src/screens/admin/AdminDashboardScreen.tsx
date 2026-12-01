@@ -10,6 +10,8 @@ import { RULES, isAwaitingTriage } from "../../domain/rules";
 import { activePoints } from "../../domain/pointVisibility";
 import { monthlyDonationSeries } from "../../domain/statistics";
 import { useNav } from "../../navigation/Navigator";
+import { canAccess } from "../../navigation/routes";
+import type { RouteName } from "../../navigation/routes";
 import { useApp } from "../../store/AppStore";
 import { colors, spacing, tones } from "../../theme";
 import type { Tone } from "../../theme";
@@ -41,6 +43,9 @@ export function AdminDashboardScreen() {
   const app = useApp();
   const { go } = useNav();
   const onBack = useBackAction();
+  // Painel compartilhado: cada papel só vê os atalhos das telas que pode abrir.
+  const role = app.profile?.role;
+  const allowed = (route: RouteName) => Boolean(role && canAccess(route, role));
   const today = new Date().toDateString();
   const delivered = app.requests.filter((r) => r.status === "delivered");
   const students = new Set(delivered.map((r) => r.studentName)).size;
@@ -107,11 +112,11 @@ export function AdminDashboardScreen() {
         ))}
       </Card>
 
-      <ListRow detail={`${app.donations.filter((d) => isAwaitingTriage(d.status)).length} lotes aguardando`} icon="filter-outline" onPress={() => go({ name: "triage" })} title="Triagem" tone="amber" />
-      <ListRow detail="Matrículas com CadÚnico e cadastros de coletores" icon="shield-checkmark-outline" onPress={() => go({ name: "reviews" })} title="Validações" tone="purple" />
-      <ListRow detail={`${app.tickets.filter((t) => t.status === "open").length} aguardando resposta`} icon="chatbubbles-outline" onPress={() => go({ name: "support-tickets" })} title="Atendimentos" tone="trust" />
-      <ListRow detail="Entradas, saídas e transferências" icon="swap-horizontal-outline" onPress={() => go({ name: "admin-stock" })} title="Gestão de estoque" tone="brand" />
-      <ListRow detail="Cadastre novos locais de entrega e retirada" icon="add-circle-outline" onPress={() => go({ name: "point-new" })} title="Cadastrar ponto de coleta" tone="brand" />
+      {allowed("triage") ? <ListRow detail={`${app.donations.filter((d) => isAwaitingTriage(d.status)).length} lotes aguardando`} icon="filter-outline" onPress={() => go({ name: "triage" })} title="Triagem" tone="amber" /> : null}
+      {allowed("reviews") ? <ListRow detail="Matrículas com CadÚnico e cadastros de voluntários" icon="shield-checkmark-outline" onPress={() => go({ name: "reviews" })} title="Validações" tone="purple" /> : null}
+      {allowed("support-tickets") ? <ListRow detail={`${app.tickets.filter((t) => t.status === "open").length} aguardando resposta`} icon="chatbubbles-outline" onPress={() => go({ name: "support-tickets" })} title="Atendimentos" tone="trust" /> : null}
+      {allowed("admin-stock") ? <ListRow detail="Entradas, saídas e transferências" icon="swap-horizontal-outline" onPress={() => go({ name: "admin-stock" })} title="Gestão de estoque" tone="brand" /> : null}
+      {allowed("point-new") ? <ListRow detail="Cadastre novos locais de entrega e retirada" icon="add-circle-outline" onPress={() => go({ name: "point-new" })} title="Cadastrar ponto de coleta" tone="brand" /> : null}
       <ListRow detail="Pontos, escolas e regiões" icon="map-outline" onPress={() => go({ name: "impact-map" })} title="Mapa de impacto" tone="trust" />
     </Screen>
   );

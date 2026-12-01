@@ -943,9 +943,10 @@ test("nomes legíveis para os documentos enviados no cadastro e na matrícula", 
   assert.equal(rules.documentFileLabel("uid/.jpg"), "Documento");
 });
 
-test("tela de validações é só da equipe ativa", () => {
-  assert.equal(routes.canAccess("reviews", "collector", "active"), true);
-  assert.equal(routes.canAccess("reviews", "collector", "pending"), false);
+test("tela de validações é só do admin ativo", () => {
+  assert.equal(routes.canAccess("reviews", "admin", "active"), true);
+  assert.equal(routes.canAccess("reviews", "admin", "pending"), false);
+  assert.equal(routes.canAccess("reviews", "collector", "active"), false);
   assert.equal(routes.canAccess("reviews", "student", "active"), false);
   assert.equal(routes.canAccess("reviews", "donor", "active"), false);
   assert.equal(seed.demoPendingReviews.enrollments.length > 0, true);
@@ -1297,9 +1298,10 @@ test("atendimentos: equipe vê abertos primeiro e o usuário só os próprios", 
   assert.match(support.supportAnswerIssue("  ok  "), /entre 5 e 1000/);
   assert.equal(support.supportAnswerIssue("Pode reagendar."), null);
   assert.match(support.supportAnswerIssue("x".repeat(1001)), /entre 5 e 1000/);
-  assert.equal(routes.canAccess("support-tickets", "collector"), true);
+  assert.equal(routes.canAccess("support-tickets", "admin"), true);
+  assert.equal(routes.canAccess("support-tickets", "collector"), false);
   assert.equal(routes.canAccess("support-tickets", "student"), false);
-  assert.equal(routes.canAccess("support-tickets", "collector", "pending"), false);
+  assert.equal(routes.canAccess("support-tickets", "admin", "pending"), false);
 });
 
 test("servidor: coletor ativo lê e responde atendimentos (migration 20261201110000)", () => {
@@ -1329,22 +1331,24 @@ test("servidor: coletor ativo lê e responde atendimentos (migration 20261201110
   assert.match(sql, /grant execute on function public\.answer_support_ticket\(uuid, text\) to authenticated;/);
 });
 
-test("pontos inativos: só o coletor vê; estudante e doador veem os ativos", () => {
+test("pontos inativos: admin e coletor veem; estudante e doador veem os ativos", () => {
   const pontos = [
     { id: "a", active: true },
     { id: "b", active: false },
     { id: "c", active: true },
   ];
   assert.deepEqual(pointVisibility.visiblePointsFor("collector", pontos).map((p) => p.id), ["a", "b", "c"]);
+  assert.deepEqual(pointVisibility.visiblePointsFor("admin", pontos).map((p) => p.id), ["a", "b", "c"]);
   assert.deepEqual(pointVisibility.visiblePointsFor("student", pontos).map((p) => p.id), ["a", "c"]);
   assert.deepEqual(pointVisibility.visiblePointsFor("donor", pontos).map((p) => p.id), ["a", "c"]);
   assert.deepEqual(pointVisibility.visiblePointsFor(null, pontos).map((p) => p.id), ["a", "c"]);
   assert.deepEqual(pointVisibility.activePoints(pontos).map((p) => p.id), ["a", "c"]);
   // Não altera a lista original.
   assert.equal(pontos.length, 3);
-  assert.equal(routes.canAccess("point-edit", "collector"), true);
+  assert.equal(routes.canAccess("point-edit", "admin"), true);
+  assert.equal(routes.canAccess("point-edit", "collector"), false);
   assert.equal(routes.canAccess("point-edit", "donor"), false);
-  assert.equal(routes.canAccess("point-edit", "collector", "pending"), false);
+  assert.equal(routes.canAccess("point-edit", "admin", "pending"), false);
 });
 
 test("servidor: coletor edita e desativa ponto e avisa pedidos em aberto (migration 20261201120000)", () => {
@@ -1442,4 +1446,70 @@ test("erros: CPF/CNPJ repetido vira mensagem amigável", () => {
     "Já existe uma conta com esses dados.",
   );
   assert.match(errors.friendlyErrorMessage(new Error("Database error saving new user")), /CPF\/CNPJ já está cadastrado/);
+});
+
+test("perfil admin: validações, pontos e atendimentos; voluntário mantém a operação", () => {
+  for (const route of ["reviews", "point-new", "point-edit", "support-tickets", "admin", "impact-map", "stock", "points"]) {
+    assert.equal(routes.canAccess(route, "admin"), true, `admin ${route}`);
+  }
+  for (const route of ["triage", "distribution", "delivery", "admin-stock", "request", "donate", "needs", "enrollment"]) {
+    assert.equal(routes.canAccess(route, "admin"), false, `admin ${route}`);
+  }
+  for (const route of ["reviews", "point-new", "point-edit", "support-tickets"]) {
+    assert.deepEqual(routes.routeRoles[route], ["admin"], route);
+    for (const role of ["student", "donor", "collector"]) {
+      assert.equal(routes.canAccess(route, role), false, `${role} ${route}`);
+    }
+  }
+  for (const route of ["triage", "distribution", "delivery", "admin-stock", "admin", "impact-map"]) {
+    assert.equal(routes.canAccess(route, "collector"), true, `collector ${route}`);
+  }
+  assert.equal(documents.ACCOUNT_DOCUMENTS.admin.length > 0, true);
+  assert.match(rules.inactiveAccountNotice("admin", "pending").body, /validações/);
+  assert.equal(rules.inactiveAccountNotice("admin", "active"), null);
+  assert.equal(seed.demoProfiles.admin.role, "admin");
+});
+
+test("servidor: papel admin valida, gerencia pontos e responde atendimentos (migration 20261201150000)", () => {
+  const read = (name) => fs.readFileSync(path.join(projectRoot, "supabase/migrations", name), "utf8");
+  const sql = read("20261201150000_admin_role.sql");
+  assert.match(sql, /^begin;/m);
+  assert.match(sql, /^commit;/m);
+  // Papel aceito no CHECK e helper no mesmo padrão de is_collector().
+  assert.match(sql, /add constraint profiles_role_check check \(role in \('student', 'donor', 'collector', 'admin'\)\)/);
+  assert.match(sql, /function public\.is_admin\(\) returns boolean[\s\S]*?security definer\s+set search_path = ''[\s\S]*?role = 'admin' and status = 'active'/);
+  assert.match(sql, /revoke execute on function public\.is_admin\(\) from public, anon;/);
+  assert.match(sql, /grant execute on function public\.is_admin\(\) to authenticated;/);
+  assert.match(sql, /role in \('student', 'donor', 'collector', 'admin'\)/);
+  // Promoção do primeiro admin só documentada em comentário, nunca executada.
+  assert.match(sql, /^--\s+update public\.profiles set role = 'admin', status = 'active' where email = /m);
+  assert.doesNotMatch(sql, /^\s*update public\.profiles set role = 'admin'/m);
+  // Funções de validação, pontos e atendimentos passam a exigir admin.
+  const gated = [
+    "list_pending_enrollments",
+    "list_pending_collectors",
+    "review_enrollment",
+    "review_collector",
+    "create_collection_point",
+    "update_collection_point",
+    "set_collection_point_active",
+    "answer_support_ticket",
+  ];
+  for (const name of gated) {
+    const body = sql.split(`create or replace function public.${name}(`)[1]?.split("end $$;")[0];
+    assert.ok(body, name);
+    assert.match(body, /if not public\.is_admin\(\) then\s+raise exception 'NOT_ALLOWED'/, name);
+    assert.doesNotMatch(body, /is_collector/, name);
+  }
+  assert.match(sql, /function public\.can_review_documents_of\(p_owner text\)[\s\S]*?select public\.is_admin\(\)\s+and p_owner is not null/);
+  assert.match(sql, /create policy "atendimentos da equipe" on public\.support_tickets\s+for select to authenticated\s+using \(\(select public\.is_admin\(\)\)\);/);
+  assert.match(sql, /is_active\s+or \(select public\.is_collector\(\)\)\s+or \(select public\.is_admin\(\)\)/);
+  // update_collection_point só avisa e audita quando algum campo mudou.
+  const update = sql.split("create or replace function public.update_collection_point(")[1].split("end $$;")[0];
+  assert.match(update, /is not distinct from[\s\S]*?then\s+return;\s+end if;\s+update public\.collection_points/);
+  assert.ok(update.indexOf("return;") < update.indexOf("public.notify("));
+  // Admin nunca nasce pelo cadastro: as versões mais recentes não aceitam 'admin'.
+  assert.doesNotMatch(sql, /function public\.(handle_new_user|claim_initial_role)\(/);
+  assert.match(read("20261201130000_validate_document.sql"), /if v_role not in \('student', 'donor', 'collector'\) then\s+v_role := null;/);
+  assert.match(read("20261106120000_harden_operational_security.sql"), /p_role not in \('student', 'donor', 'collector'\) then\s+raise exception 'BUSINESS_RULE: Perfil inválido\.'/);
 });

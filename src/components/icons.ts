@@ -5,6 +5,7 @@ export const roleIcons: Record<UserRole, IconName> = {
   student: "person-outline",
   donor: "heart-outline",
   collector: "car-outline",
+  admin: "shield-checkmark-outline",
 };
 
 export const categoryIcons: Record<ItemCategory, IconName> = {

@@ -23,6 +23,7 @@ export const ACCOUNT_DOCUMENTS: Record<UserRole, AccountDocument[]> = {
     { key: "cnh-categoria-b", label: "CNH categoria B" },
     { key: "comprovante-vinculo", label: "Comprovante de vínculo com a instituição" },
   ],
+  admin: [photoId],
 };
 
 export function accountDocumentPath(userId: string, key: AccountDocumentKey) {

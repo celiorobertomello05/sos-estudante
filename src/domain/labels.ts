@@ -22,6 +22,11 @@ export const roleLabels: Record<UserRole, { short: string; long: string; descrip
     long: "Coletor e distribuidor",
     description: "Colete, organize e entregue doações",
   },
+  admin: {
+    short: "Admin",
+    long: "Administrador",
+    description: "Valide cadastros, gerencie pontos e responda atendimentos",
+  },
 };
 
 export const categoryLabels: Record<ItemCategory, string> = {

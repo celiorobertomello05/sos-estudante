@@ -82,7 +82,8 @@ export async function loadSnapshot(userId: string): Promise<RemoteSnapshot> {
   if (profileRow.avatar_path) {
     profile.avatarUri = await signedUrl("avatars", profileRow.avatar_path).catch(() => undefined);
   }
-  const isCollector = profile.role === "collector";
+  // Painel e mapa de impacto: o admin consulta os mesmos dados da equipe (o RLS libera só leitura).
+  const isTeam = profile.role === "collector" || profile.role === "admin";
 
   const [enrollmentRows, points, stock, donations, requests, deliveries, movements, notifications, tickets, settings, codes] =
     await Promise.all([
@@ -93,18 +94,18 @@ export async function loadSnapshot(userId: string): Promise<RemoteSnapshot> {
         db.from("collection_points").select(POINT_COLUMNS).order("distance_km"),
       ),
       unwrap<StockItemRow[]>(db.from("stock_items").select(STOCK_COLUMNS).order("category")),
-      isCollector ? loadTeamDonations() : unwrap<DonationRow[]>(
+      isTeam ? loadTeamDonations() : unwrap<DonationRow[]>(
         db.from("donations").select(DONATION_COLUMNS).order("created_at", { ascending: false }),
       ),
-      isCollector ? loadTeamRequests() : unwrap<RequestRow[]>(
+      isTeam ? loadTeamRequests() : unwrap<RequestRow[]>(
         db.from("requests").select(REQUEST_COLUMNS).order("created_at", { ascending: false }),
       ),
       unwrap<DeliveryRow[]>(
-        isCollector
+        isTeam
           ? db.from("deliveries").select(DELIVERY_COLUMNS).order("delivered_at", { ascending: false }).limit(TEAM_HISTORY_LIMIT)
           : db.from("deliveries").select(DELIVERY_COLUMNS),
       ),
-      isCollector
+      isTeam
         ? unwrap<StockMovementRow[]>(
             db.from("stock_movements").select(MOVEMENT_COLUMNS).order("created_at", { ascending: false }).limit(50),
           )
@@ -152,7 +153,7 @@ export async function loadSnapshot(userId: string): Promise<RemoteSnapshot> {
 }
 
 
-/** Pendências de revisão da equipe. As RPCs recusam quem não é coletor ativo. */
+/** Pendências de validação. As RPCs recusam quem não é admin ativo. */
 export async function loadPendingReviews(): Promise<PendingReviews> {
   const db = requireSupabase();
   const [enrollments, collectors] = await Promise.all([
