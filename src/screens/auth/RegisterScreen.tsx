@@ -14,6 +14,7 @@ import { useApp } from "../../store/AppStore";
 import { colors } from "../../theme";
 import { maskCep, maskCnpj, maskCpf, maskDate, maskPhoneInput } from "../../utils/format";
 import { chooseImage } from "../../utils/media";
+import { useCepAutofill } from "../../components/useCepAutofill";
 import { isValidCep, isValidCnpj, isValidCpf, isValidEmail, isValidPhone, isValidRg, parseBirthDate, passwordIssue } from "../../utils/validation";
 import { CONFIGURATION_ERROR, roles } from "./shared";
 import { styles } from "./styles";
@@ -35,6 +36,7 @@ export function RegisterScreen() {
     setForm((f) => ({ ...f, [key]: value }));
     setErrors((e) => ({ ...e, [key]: "" }));
   };
+  const cepHint = useCepAutofill(form.postalCode, form.address, set("address"));
   const isCompany = role === "donor" && donorKind === "company";
   const documentsNeeded = ACCOUNT_DOCUMENTS[role];
 
@@ -170,7 +172,7 @@ export function RegisterScreen() {
       {step === 2 ? (
         <>
           <Field error={errors.postalCode} keyboardType="number-pad" label="CEP" onChangeText={(v) => set("postalCode")(maskCep(v))} placeholder="00000-000" required value={form.postalCode} />
-          <Field error={errors.address} label="Endereço" onChangeText={set("address")} placeholder="Rua, número e bairro" required value={form.address} />
+          <Field error={errors.address} hint={cepHint ?? undefined} label="Endereço" onChangeText={set("address")} placeholder="Rua, número e bairro" required value={form.address} />
           <Field autoCapitalize="none" error={errors.email} keyboardType="email-address" label="E-mail" onChangeText={set("email")} placeholder="seuemail@exemplo.com" required value={form.email} />
           <Field autoComplete="new-password" error={errors.password} textContentType="newPassword" hint="Mínimo de 8 caracteres, com maiúscula, minúscula e número." label="Crie uma senha" onChangeText={set("password")} required secure value={form.password} />
           <Field autoComplete="new-password" error={errors.confirm} textContentType="newPassword" label="Confirme a senha" onChangeText={set("confirm")} required secure value={form.confirm} />

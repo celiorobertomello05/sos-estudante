@@ -3,12 +3,39 @@ import { Platform } from "react-native";
 
 /**
  * Armazena a sessão do Supabase no Keystore (Android) / Keychain (iOS).
- * No preview web, mantém a sessão somente em memória e não persiste credenciais.
+ * Na web, usa o sessionStorage da aba: a sessão sobrevive ao recarregar a
+ * página e é apagada ao fechar a aba (nada fica em localStorage).
  * O SecureStore limita o tamanho por chave, então o valor é dividido em partes.
  */
 const CHUNK_SIZE = 1800;
 const keyFor = (key: string) => key.replace(/[^a-zA-Z0-9._-]/g, "_");
-const webSession = new Map<string, string>();
+const memory = new Map<string, string>();
+/** sessionStorage quando disponível; senão, memória. */
+const webSession = {
+  get(key: string) {
+    try {
+      return window.sessionStorage.getItem(key) ?? memory.get(key);
+    } catch {
+      return memory.get(key);
+    }
+  },
+  set(key: string, value: string) {
+    memory.set(key, value);
+    try {
+      window.sessionStorage.setItem(key, value);
+    } catch {
+      // Navegação privada ou bloqueio: fica só em memória.
+    }
+  },
+  delete(key: string) {
+    memory.delete(key);
+    try {
+      window.sessionStorage.removeItem(key);
+    } catch {
+      // Ignorado: memória já limpa.
+    }
+  },
+};
 
 export const secureSessionStorage = {
   async getItem(key: string) {

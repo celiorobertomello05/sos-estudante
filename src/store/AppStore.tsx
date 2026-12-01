@@ -158,7 +158,7 @@ function useAppStoreState() {
   const { loadNeeds, expressInterest } = createNeedActions(core);
   const { loadReviews, reviewEnrollment, reviewCollector, openReviewDocument } = createReviewActions(core);
   const { openTicket, markAllRead, updateSettings, updateProfile, saveEnrollment } = createAccountActions(core);
-  const { requestUserLocation, locateSearchOrigin, canUseOrigin } = createLocationActions(core);
+  const { requestUserLocation, locateSearchOrigin, lookupPostalCode, canUseOrigin } = createLocationActions(core);
 
   return {
     mode,
@@ -210,6 +210,7 @@ function useAppStoreState() {
     updateSettings,
     requestUserLocation,
     locateSearchOrigin,
+    lookupPostalCode,
     canUseOrigin,
     updateProfile,
     saveEnrollment,
