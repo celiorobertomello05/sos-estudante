@@ -7,6 +7,7 @@ import type { IconName } from "../../components/ui";
 import { monthlyDonations } from "../../data/seed";
 import { categoryLabels } from "../../domain/labels";
 import { RULES, isAwaitingTriage } from "../../domain/rules";
+import { activePoints } from "../../domain/pointVisibility";
 import { monthlyDonationSeries } from "../../domain/statistics";
 import { useNav } from "../../navigation/Navigator";
 import { useApp } from "../../store/AppStore";
@@ -71,7 +72,7 @@ export function AdminDashboardScreen() {
         <StatCard chip={`${app.requests.filter((r) => r.status === "in_review").length} em análise`} icon="clipboard-outline" label="Solicitações abertas" tone="amber" value={app.requests.filter((r) => r.status !== "delivered" && r.status !== "cancelled").length} />
         <StatCard chip={`${app.deliveries.filter((d) => new Date(d.deliveredAt).toDateString() === today).length} hoje`} icon="car-outline" label="Entregas realizadas" tone="purple" value={delivered.length} />
         <StatCard chip="atendidos" icon="person-outline" label="Estudantes atendidos" tone="rose" value={students} />
-        <StatCard chip={`${app.points.filter((p) => p.openNow).length} abertos`} icon="location-outline" label="Pontos de coleta ativos" tone="amber" value={app.points.length} />
+        <StatCard chip={`${activePoints(app.points).filter((p) => p.openNow).length} abertos`} icon="location-outline" label="Pontos de coleta ativos" tone="amber" value={activePoints(app.points).length} />
       </Grid>
 
       <Card>

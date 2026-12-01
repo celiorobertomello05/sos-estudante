@@ -90,7 +90,7 @@ export async function loadSnapshot(userId: string): Promise<RemoteSnapshot> {
         db.from("enrollments").select(ENROLLMENT_COLUMNS).eq("student_id", userId).order("created_at", { ascending: false }),
       ),
       unwrap<CollectionPointRow[]>(
-        db.from("collection_points").select(POINT_COLUMNS).eq("is_active", true).order("distance_km"),
+        db.from("collection_points").select(POINT_COLUMNS).order("distance_km"),
       ),
       unwrap<StockItemRow[]>(db.from("stock_items").select(STOCK_COLUMNS).order("category")),
       isCollector ? loadTeamDonations() : unwrap<DonationRow[]>(

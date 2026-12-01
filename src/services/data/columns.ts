@@ -6,7 +6,7 @@ export const PROFILE_COLUMNS =
 export const ENROLLMENT_COLUMNS =
   "id, school_name, enrollment_number, grade, valid_until, status, is_active, created_at, cadunico_document_path, review_note";
 export const POINT_COLUMNS =
-  "id, name, address, district, distance_km, hours, open_now, rating, capacity, latitude, longitude, image_key";
+  "id, name, address, district, distance_km, hours, open_now, rating, capacity, latitude, longitude, image_key, is_active";
 export const STOCK_COLUMNS = "id, category, sizes, quantity, condition";
 export const DONATION_COLUMNS =
   "id, protocol, donor_name, category, size, quantity, condition, point_id, scheduled_for, status, review_note, created_at";

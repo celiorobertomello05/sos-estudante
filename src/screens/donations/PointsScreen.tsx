@@ -12,6 +12,7 @@ import {
   pointsWithinRadius,
   type SearchOrigin,
 } from "../../domain/pointSearch";
+import { activePoints, visiblePointsFor } from "../../domain/pointVisibility";
 import { useNav } from "../../navigation/Navigator";
 import { useApp } from "../../store/AppStore";
 import { PointCard } from "./PointCard";
@@ -45,10 +46,15 @@ export function PointsScreen() {
     }
   };
 
+  const isCollector = app.role === "collector";
+  // Estudante e doador veem só pontos ativos; o coletor vê todos para gerenciar.
+  const listed = useMemo(() => visiblePointsFor(app.role, app.points), [app.role, app.points]);
+  const onMap = useMemo(() => activePoints(app.points), [app.points]);
+
   const byText = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return app.points.filter((p) => !q || `${p.name} ${p.district} ${p.address}`.toLowerCase().includes(q));
-  }, [app.points, query]);
+    return listed.filter((p) => !q || `${p.name} ${p.district} ${p.address}`.toLowerCase().includes(q));
+  }, [listed, query]);
 
   const results = useMemo(() => {
     const base = coords
@@ -63,10 +69,10 @@ export function PointsScreen() {
 
   return (
     <Screen tabs title="Locais de retirada">
-      {app.role === "collector" ? <Button icon="add-circle-outline" label="Cadastrar ponto de coleta" onPress={() => go({ name: "point-new" })} variant="ghost" /> : null}
+      {isCollector ? <Button icon="add-circle-outline" label="Cadastrar ponto de coleta" onPress={() => go({ name: "point-new" })} variant="ghost" /> : null}
       <PointsMap
-        caption={app.points.length ? `${app.points.length} pontos de coleta ativos` : undefined}
-        points={app.points}
+        caption={onMap.length ? `${onMap.length} pontos de coleta ativos` : undefined}
+        points={onMap}
         userLocation={coords ?? undefined}
       />
       {isWeb ? (
@@ -121,7 +127,12 @@ export function PointsScreen() {
       ) : null}
       {!empty && results.length === 0 ? <EmptyState body="Tente outro nome, bairro ou filtro." icon="search-outline" title="Nenhum ponto encontrado" /> : null}
       {results.map(({ point, distanceKm }) => (
-        <PointCard distanceKm={distanceKm} key={point.id} point={point} />
+        <PointCard
+          distanceKm={distanceKm}
+          key={point.id}
+          onEdit={isCollector ? () => go({ name: "point-edit", id: point.id }) : undefined}
+          point={point}
+        />
       ))}
     </Screen>
   );

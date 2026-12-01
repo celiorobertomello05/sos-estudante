@@ -36,6 +36,7 @@ export type Route =
   | { name: "admin" }
   | { name: "admin-stock" }
   | { name: "point-new" }
+  | { name: "point-edit"; id: string }
   | { name: "needs" }
   | { name: "need-detail"; id: string }
   | { name: "need-success"; id: string }
@@ -61,6 +62,7 @@ export const routeRoles: Partial<Record<RouteName, UserRole[]>> = {
   admin: ["collector"],
   "admin-stock": ["collector"],
   "point-new": ["collector"],
+  "point-edit": ["collector"],
   needs: ["donor"],
   "need-detail": ["donor"],
   "need-success": ["donor"],
@@ -86,6 +88,7 @@ export const operationalRoutes: RouteName[] = [
   "admin",
   "admin-stock",
   "point-new",
+  "point-edit",
   "needs",
   "need-detail",
   "need-success",

@@ -29,6 +29,7 @@ const pureModules = [
   "src/domain/schedule.ts",
   "src/domain/statistics.ts",
   "src/domain/support.ts",
+  "src/domain/pointVisibility.ts",
   "src/data/seed.ts",
   "src/utils/validation.ts",
   "src/utils/format.ts",
@@ -70,6 +71,7 @@ const errors = require(path.join(compiledRoot, "src/utils/errors.js"));
 const authLinks = require(path.join(compiledRoot, "src/utils/authLinks.js"));
 const routes = require(path.join(compiledRoot, "src/navigation/routes.js"));
 const layout = require(path.join(compiledRoot, "src/theme/layout.js"));
+const pointVisibility = require(path.join(compiledRoot, "src/domain/pointVisibility.js"));
 
 test.after(() => {
   fs.rmSync(compiledRoot, { force: true, recursive: true });
@@ -1325,4 +1327,67 @@ test("servidor: coletor ativo lê e responde atendimentos (migration 20261201110
   assert.match(sql, /public\.audit\('answer_support_ticket'/);
   assert.match(sql, /revoke execute on function public\.answer_support_ticket\(uuid, text\) from public, anon;/);
   assert.match(sql, /grant execute on function public\.answer_support_ticket\(uuid, text\) to authenticated;/);
+});
+
+test("pontos inativos: só o coletor vê; estudante e doador veem os ativos", () => {
+  const pontos = [
+    { id: "a", active: true },
+    { id: "b", active: false },
+    { id: "c", active: true },
+  ];
+  assert.deepEqual(pointVisibility.visiblePointsFor("collector", pontos).map((p) => p.id), ["a", "b", "c"]);
+  assert.deepEqual(pointVisibility.visiblePointsFor("student", pontos).map((p) => p.id), ["a", "c"]);
+  assert.deepEqual(pointVisibility.visiblePointsFor("donor", pontos).map((p) => p.id), ["a", "c"]);
+  assert.deepEqual(pointVisibility.visiblePointsFor(null, pontos).map((p) => p.id), ["a", "c"]);
+  assert.deepEqual(pointVisibility.activePoints(pontos).map((p) => p.id), ["a", "c"]);
+  // Não altera a lista original.
+  assert.equal(pontos.length, 3);
+  assert.equal(routes.canAccess("point-edit", "collector"), true);
+  assert.equal(routes.canAccess("point-edit", "donor"), false);
+  assert.equal(routes.canAccess("point-edit", "collector", "pending"), false);
+});
+
+test("servidor: coletor edita e desativa ponto e avisa pedidos em aberto (migration 20261201120000)", () => {
+  const sql = fs.readFileSync(
+    path.join(projectRoot, "supabase/migrations/20261201120000_update_collection_point.sql"),
+    "utf8",
+  );
+  assert.match(sql, /^begin;/m);
+  assert.match(sql, /^commit;/m);
+  // Reaproveita a coluna is_active existente (sem coluna duplicada).
+  assert.doesNotMatch(sql, /add column/i);
+  // Leitura: ativos para todos; coletor ativo vê os inativos; dono vê o ponto do próprio pedido/doação.
+  assert.match(sql, /drop policy if exists "pontos para contas ativas" on public\.collection_points;/);
+  assert.match(sql, /is_active\s+or \(select public\.is_collector\(\)\)/);
+  assert.match(sql, /r\.student_id = \(select auth\.uid\(\)\)/);
+  assert.match(sql, /d\.donor_id = \(select auth\.uid\(\)\)/);
+  // update_collection_point: mesmas validações do cadastro, ignorando o próprio ponto na duplicidade.
+  assert.match(sql, /function public\.update_collection_point\(\s+p_id uuid,\s+p_name text,\s+p_address text,\s+p_district text,\s+p_hours text,\s+p_capacity integer,\s+p_latitude double precision,\s+p_longitude double precision\s+\)/);
+  assert.match(sql, /char_length\(v_name\) not between 3 and 80/);
+  assert.match(sql, /char_length\(v_address\) not between 5 and 150/);
+  assert.match(sql, /char_length\(v_district\) not between 2 and 60/);
+  assert.match(sql, /char_length\(v_hours\) not between 3 and 80/);
+  assert.match(sql, /p_capacity not between 1 and 100/);
+  assert.match(sql, /p_latitude not between -90 and 90/);
+  assert.match(sql, /id <> p_id and lower\(name\) = lower\(v_name\)/);
+  assert.match(sql, /public\.audit\('update_collection_point'/);
+  // set_collection_point_active: liga/desliga is_active e audita.
+  assert.match(sql, /function public\.set_collection_point_active\(p_id uuid, p_active boolean\)/);
+  assert.match(sql, /update public\.collection_points set is_active = p_active where id = p_id;/);
+  assert.match(sql, /'deactivate_collection_point'/);
+  // Só coletor ativo, em ambas as RPCs.
+  assert.equal(sql.match(/if not public\.is_collector\(\) then\s+raise exception 'NOT_ALLOWED'/g).length, 2);
+  assert.equal(sql.match(/security definer\s+set search_path = ''/g).length, 2);
+  // RF03: avisa estudantes com pedido em aberto naquele ponto, ao alterar e ao desativar.
+  assert.equal(sql.match(/r\.point_id = p_id and r\.status not in \('delivered', 'cancelled'\)/g).length, 2);
+  assert.match(sql, /'Ponto de retirada atualizado'/);
+  assert.match(sql, /'Ponto de retirada desativado'/);
+  assert.match(sql, /perform public\.notify\(\s+v_req\.student_id,/);
+  for (const signature of [
+    "update_collection_point(uuid, text, text, text, text, integer, double precision, double precision)",
+    "set_collection_point_active(uuid, boolean)",
+  ]) {
+    assert.ok(sql.includes(`revoke execute on function public.${signature} from public, anon;`), signature);
+    assert.ok(sql.includes(`grant execute on function public.${signature} to authenticated;`), signature);
+  }
 });

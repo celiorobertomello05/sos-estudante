@@ -43,6 +43,7 @@ export interface CollectionPointRow {
   latitude: number;
   longitude: number;
   image_key: ImageKey;
+  is_active: boolean;
 }
 
 export interface StockItemRow {

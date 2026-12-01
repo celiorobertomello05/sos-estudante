@@ -97,6 +97,7 @@ export const seedPoints: CollectionPoint[] = [
     latitude: -23.5489,
     longitude: -46.6388,
     imageKey: "pointA",
+    active: true,
   },
   {
     id: "pt-esperanca",
@@ -111,6 +112,7 @@ export const seedPoints: CollectionPoint[] = [
     latitude: -23.5505,
     longitude: -46.6333,
     imageKey: "pointB",
+    active: true,
   },
   {
     id: "pt-norte",
@@ -125,6 +127,7 @@ export const seedPoints: CollectionPoint[] = [
     latitude: -23.5,
     longitude: -46.62,
     imageKey: "pointC",
+    active: true,
   },
 ];
 

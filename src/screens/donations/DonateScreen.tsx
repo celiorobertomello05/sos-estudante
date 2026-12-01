@@ -7,6 +7,7 @@ import { categoryLabels, conditionLabels, donationStatusMeta } from "../../domai
 import type { ItemCategory, ItemCondition } from "../../domain/models";
 import { sizesByCategory } from "../../domain/catalog";
 import { RULES } from "../../domain/rules";
+import { activePoints } from "../../domain/pointVisibility";
 import { donationDays, localDateKey, parseOpeningHours, slotTimesFor } from "../../domain/schedule";
 import { useNav, useRouteParams } from "../../navigation/Navigator";
 import { useApp, useProfile } from "../../store/AppStore";
@@ -31,8 +32,10 @@ export function DonateScreen() {
   const [size, setSize] = useState("M");
   const [quantity, setQuantity] = useState(1);
   const [condition, setCondition] = useState<ItemCondition>("muito_bom");
-  const [pointId, setPointId] = useState(app.points[0]?.id ?? "");
-  const pointHours = app.points.find((p) => p.id === pointId)?.hours;
+  // Só pontos ativos podem receber doações novas.
+  const choices = useMemo(() => activePoints(app.points), [app.points]);
+  const [pointId, setPointId] = useState(choices[0]?.id ?? "");
+  const pointHours = choices.find((p) => p.id === pointId)?.hours;
   const { days, hours } = useMemo(() => nextSlots(pointHours), [pointHours]);
   const [chosenDay, setDay] = useState(days[0]?.value ?? "");
   const [chosenHour, setHour] = useState(hours[0] ?? "");
@@ -118,7 +121,7 @@ export function DonateScreen() {
           <Card>
             <Txt variant="h2">2. Onde você vai entregar?</Txt>
             <Txt variant="small">A entrega é feita por você no ponto parceiro. Não há coleta domiciliar.</Txt>
-            {app.points.map((point) => (
+            {choices.map((point) => (
               <OptionCard
                 detail={`${point.address} · ${point.hours}`}
                 icon="location-outline"

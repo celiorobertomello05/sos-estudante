@@ -46,6 +46,7 @@ export const toPoint = (r: CollectionPointRow): CollectionPoint => ({
   latitude: r.latitude,
   longitude: r.longitude,
   imageKey: r.image_key,
+  active: r.is_active,
 });
 
 export const toStock = (r: StockItemRow): StockItem => ({

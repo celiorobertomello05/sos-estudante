@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import CategoryGrid from "../../components/CategoryGrid";
@@ -8,6 +8,7 @@ import { categoryLabels } from "../../domain/labels";
 import type { ItemCategory, RequestItem } from "../../domain/models";
 import { sizesByCategory } from "../../domain/catalog";
 import { RULES, isOpenRequest } from "../../domain/rules";
+import { activePoints } from "../../domain/pointVisibility";
 import { useNav, useRouteParams } from "../../navigation/Navigator";
 import { useApp, useProfile } from "../../store/AppStore";
 import { colors, spacing } from "../../theme";
@@ -22,7 +23,9 @@ export function RequestScreen() {
   const [size, setSize] = useState(sizesByCategory[params.category ?? "camisa"][1] ?? "Único");
   const [quantity, setQuantity] = useState(1);
   const [cart, setCart] = useState<RequestItem[]>([]);
-  const [pointId, setPointId] = useState(app.points[0]?.id ?? "");
+  // Só pontos ativos podem ser escolhidos para retirada.
+  const choices = useMemo(() => activePoints(app.points), [app.points]);
+  const [pointId, setPointId] = useState(choices[0]?.id ?? "");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const profile = useProfile();
@@ -144,7 +147,7 @@ export function RequestScreen() {
           <View style={styles.stepNumber}><Txt variant="label" color={colors.white}>2</Txt></View>
           <Txt variant="h2">Local de retirada</Txt>
         </Row>
-        {app.points.map((p) => (
+        {choices.map((p) => (
           <OptionCard detail={`${p.address} · ${p.hours}`} icon="location-outline" key={p.id} onPress={() => setPointId(p.id)} selected={p.id === pointId} title={p.name} />
         ))}
         <Field label="Observações (opcional)" maxLength={300} multiline onChangeText={setNotes} placeholder="Ex.: preciso do tamanho maior se não houver M" value={notes} />

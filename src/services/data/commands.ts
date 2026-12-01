@@ -212,6 +212,28 @@ export async function createCollectionPoint(input: {
   );
 }
 
+export async function updateCollectionPoint(
+  id: string,
+  input: { name: string; address: string; district: string; hours: string; capacity: number; latitude: number; longitude: number },
+) {
+  await unwrap(
+    requireSupabase().rpc("update_collection_point", {
+      p_id: id,
+      p_name: input.name,
+      p_address: input.address,
+      p_district: input.district,
+      p_hours: input.hours,
+      p_capacity: input.capacity,
+      p_latitude: input.latitude,
+      p_longitude: input.longitude,
+    }),
+  );
+}
+
+export async function setCollectionPointActive(id: string, active: boolean) {
+  await unwrap(requireSupabase().rpc("set_collection_point_active", { p_id: id, p_active: active }));
+}
+
 export async function expressInterest(needId: string) {
   await unwrap(requireSupabase().rpc("express_interest", { p_need_id: needId }));
 }

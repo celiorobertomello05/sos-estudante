@@ -72,6 +72,7 @@ const screens: Record<Route["name"], () => ReactNode> = {
   admin: AdminDashboardScreen,
   "admin-stock": AdminStockScreen,
   "point-new": PointFormScreen,
+  "point-edit": PointFormScreen,
   needs: NeedsScreen,
   "need-detail": NeedDetailScreen,
   "need-success": NeedSuccessScreen,

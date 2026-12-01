@@ -154,7 +154,7 @@ function useAppStoreState() {
   const { createDonation, reviewDonation } = createDonationActions(core);
   const { createRequest, cancelRequest, regeneratePickupCode, advanceRequest, confirmDelivery } = createRequestActions(core);
   const { registerMovement } = createStockActions(core);
-  const { createPoint } = createPointActions(core);
+  const { createPoint, updatePoint, setPointActive } = createPointActions(core);
   const { loadNeeds, expressInterest } = createNeedActions(core);
   const { loadReviews, reviewEnrollment, reviewCollector, openReviewDocument } = createReviewActions(core);
   const { openTicket, answerTicket, markAllRead, updateSettings, updateProfile, saveEnrollment } = createAccountActions(core);
@@ -203,6 +203,8 @@ function useAppStoreState() {
     confirmDelivery,
     registerMovement,
     createPoint,
+    updatePoint,
+    setPointActive,
     loadNeeds,
     expressInterest,
     openTicket,

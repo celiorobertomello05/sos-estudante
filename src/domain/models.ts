@@ -110,6 +110,8 @@ export interface CollectionPoint {
   latitude: number;
   longitude: number;
   imageKey: ImageKey;
+  /** Pontos inativos somem para estudante e doador; o coletor ainda gerencia. */
+  active: boolean;
 }
 
 export interface StockItem {

@@ -1,5 +1,6 @@
 import type { UserRole } from "../../domain/models";
 import { RULES, isAwaitingTriage, isOpenRequest } from "../../domain/rules";
+import { activePoints } from "../../domain/pointVisibility";
 import type { AppStore } from "../../store/AppStore";
 import type { Shortcut } from "./Shortcuts";
 
@@ -20,7 +21,7 @@ export const dashboardContent: Record<UserRole, (app: AppStore) => DashboardCont
         : "Envie sua declaração de matrícula para solicitar itens",
     stats: [
       [app.requests.filter((r) => isOpenRequest(r.status)).length, "Pedidos ativos"],
-      [app.points.filter((p) => p.openNow).length, "Pontos abertos"],
+      [activePoints(app.points).filter((p) => p.openNow).length, "Pontos abertos"],
       [totalStock(app), "Itens disponíveis"],
     ],
     shortcuts: [
@@ -34,7 +35,7 @@ export const dashboardContent: Record<UserRole, (app: AppStore) => DashboardCont
     stats: [
       [app.donations.reduce((sum, d) => sum + (d.status === "stocked" || d.status === "approved" ? d.quantity : 0), 0), "Itens doados"],
       [app.donations.filter((d) => d.status === "scheduled").length, "Agendadas"],
-      [app.points.length, "Pontos parceiros"],
+      [activePoints(app.points).length, "Pontos parceiros"],
     ],
     shortcuts: [
       { label: "Fazer doação", icon: "heart-outline", tone: "brand", route: { name: "donate" } },
