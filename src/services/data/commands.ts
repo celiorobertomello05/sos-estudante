@@ -95,6 +95,10 @@ export async function openSupportTicket(subject: string, message: string) {
   return row.protocol;
 }
 
+export async function answerSupportTicket(ticketId: string, answer: string) {
+  await unwrap(requireSupabase().rpc("answer_support_ticket", { p_ticket: ticketId, p_answer: answer }));
+}
+
 export async function markNotificationsRead() {
   await unwrap(requireSupabase().from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null));
 }

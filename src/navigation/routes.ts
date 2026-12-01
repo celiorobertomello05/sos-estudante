@@ -40,6 +40,7 @@ export type Route =
   | { name: "need-detail"; id: string }
   | { name: "need-success"; id: string }
   | { name: "reviews" }
+  | { name: "support-tickets" }
   | { name: "impact-map" };
 
 export type RouteName = Route["name"];
@@ -64,6 +65,7 @@ export const routeRoles: Partial<Record<RouteName, UserRole[]>> = {
   "need-detail": ["donor"],
   "need-success": ["donor"],
   reviews: ["collector"],
+  "support-tickets": ["collector"],
   "impact-map": ["collector", "donor"],
   "request-detail": ["student", "collector"],
 };
@@ -88,6 +90,7 @@ export const operationalRoutes: RouteName[] = [
   "need-detail",
   "need-success",
   "reviews",
+  "support-tickets",
 ];
 
 export function requiresActiveAccount(route: RouteName) {

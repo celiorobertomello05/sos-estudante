@@ -137,8 +137,12 @@ export interface SettingsRow {
 export interface TicketRow {
   id: string;
   protocol: string;
+  user_id: string;
   subject: string;
   message: string;
+  status: "open" | "answered" | "closed";
+  answer: string | null;
+  answered_at: string | null;
   created_at: string;
 }
 

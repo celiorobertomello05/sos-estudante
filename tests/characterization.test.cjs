@@ -28,6 +28,7 @@ const pureModules = [
   "src/domain/documents.ts",
   "src/domain/schedule.ts",
   "src/domain/statistics.ts",
+  "src/domain/support.ts",
   "src/data/seed.ts",
   "src/utils/validation.ts",
   "src/utils/format.ts",
@@ -60,6 +61,7 @@ const location = require(path.join(compiledRoot, "src/domain/location.js"));
 const pointSearch = require(path.join(compiledRoot, "src/domain/pointSearch.js"));
 const models = require(path.join(compiledRoot, "src/domain/models.js"));
 const statistics = require(path.join(compiledRoot, "src/domain/statistics.js"));
+const support = require(path.join(compiledRoot, "src/domain/support.js"));
 const seed = require(path.join(compiledRoot, "src/data/seed.js"));
 const validation = require(path.join(compiledRoot, "src/utils/validation.js"));
 const format = require(path.join(compiledRoot, "src/utils/format.js"));
@@ -1277,4 +1279,50 @@ test("alta demanda conta pedidos em aberto por ponto", () => {
   ];
   assert.deepEqual([...statistics.highDemandPointIds(pedidos)], ["p1"]);
   assert.deepEqual([...statistics.highDemandPointIds(pedidos, 1)].sort(), ["p1", "p2"]);
+});
+
+test("atendimentos: equipe vê abertos primeiro e o usuário só os próprios", () => {
+  const tickets = [
+    { id: "a", userId: "u1", status: "answered", createdAt: "2026-11-20T10:00:00Z" },
+    { id: "b", userId: "u2", status: "open", createdAt: "2026-11-22T10:00:00Z" },
+    { id: "c", userId: "u1", status: "open", createdAt: "2026-11-21T10:00:00Z" },
+    { id: "d", userId: "u2", status: "closed", createdAt: "2026-11-23T10:00:00Z" },
+  ];
+  // Abertos do mais antigo ao mais novo; depois os demais, do mais recente.
+  assert.deepEqual(support.sortTicketsForTeam(tickets).map((t) => t.id), ["c", "b", "d", "a"]);
+  assert.deepEqual(support.ownTickets(tickets, "u1").map((t) => t.id), ["a", "c"]);
+  // Resposta: 5 a 1000 caracteres, sem contar espaços nas pontas.
+  assert.match(support.supportAnswerIssue("  ok  "), /entre 5 e 1000/);
+  assert.equal(support.supportAnswerIssue("Pode reagendar."), null);
+  assert.match(support.supportAnswerIssue("x".repeat(1001)), /entre 5 e 1000/);
+  assert.equal(routes.canAccess("support-tickets", "collector"), true);
+  assert.equal(routes.canAccess("support-tickets", "student"), false);
+  assert.equal(routes.canAccess("support-tickets", "collector", "pending"), false);
+});
+
+test("servidor: coletor ativo lê e responde atendimentos (migration 20261201110000)", () => {
+  const sql = fs.readFileSync(
+    path.join(projectRoot, "supabase/migrations/20261201110000_team_support_tickets.sql"),
+    "utf8",
+  );
+  assert.match(sql, /^begin;/m);
+  assert.match(sql, /^commit;/m);
+  assert.match(sql, /add column answer text check \(answer is null or char_length\(answer\) <= 1000\)/);
+  assert.match(sql, /add column answered_at timestamptz/);
+  assert.match(sql, /add column answered_by uuid references public\.profiles \(id\)/);
+  // Leitura da equipe só para coletor ativo; escrita direta continua revogada.
+  assert.match(sql, /on public\.support_tickets\s+for select to authenticated\s+using \(\(select public\.is_collector\(\)\)\)/);
+  assert.match(sql, /revoke all on table public\.support_tickets from anon;/);
+  assert.match(sql, /revoke insert, update, delete on table public\.support_tickets from authenticated;/);
+  // RPC: coletor ativo, 5–1000 caracteres, só atendimento aberto, avisa com protocolo e audita.
+  assert.match(sql, /function public\.answer_support_ticket\(p_ticket uuid, p_answer text\)/);
+  assert.match(sql, /security definer\s+set search_path = ''/);
+  assert.match(sql, /if not public\.is_collector\(\) then\s+raise exception 'NOT_ALLOWED'/);
+  assert.match(sql, /char_length\(v_answer\) < 5 or char_length\(v_answer\) > 1000/);
+  assert.match(sql, /v_ticket\.status <> 'open'/);
+  assert.match(sql, /status = 'answered'/);
+  assert.match(sql, /public\.notify\(\s+v_ticket\.user_id,[\s\S]*v_ticket\.protocol/);
+  assert.match(sql, /public\.audit\('answer_support_ticket'/);
+  assert.match(sql, /revoke execute on function public\.answer_support_ticket\(uuid, text\) from public, anon;/);
+  assert.match(sql, /grant execute on function public\.answer_support_ticket\(uuid, text\) to authenticated;/);
 });

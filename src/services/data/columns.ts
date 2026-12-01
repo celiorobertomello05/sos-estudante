@@ -17,6 +17,6 @@ export const DELIVERY_COLUMNS =
 export const MOVEMENT_COLUMNS =
   "id, label, type, quantity, from_location, to_location, responsible_name, created_at";
 export const NOTIFICATION_COLUMNS = "id, title, body, kind, read_at, created_at";
-export const TICKET_COLUMNS = "id, protocol, subject, message, created_at";
+export const TICKET_COLUMNS = "id, protocol, user_id, subject, message, status, answer, answered_at, created_at";
 export const SETTINGS_COLUMNS =
   "push_enabled, email_enabled, pickup_reminders, campaign_updates, share_location, large_text, reduce_motion";

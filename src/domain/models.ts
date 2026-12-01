@@ -214,11 +214,18 @@ export interface AppNotification {
   read: boolean;
 }
 
+export type SupportTicketStatus = "open" | "answered" | "closed";
+
 export interface SupportTicket {
   id: string;
   protocol: string;
+  /** Autor do atendimento. A equipe recebe os atendimentos de todos. */
+  userId: string;
   subject: string;
   message: string;
+  status: SupportTicketStatus;
+  answer?: string;
+  answeredAt?: string;
   createdAt: string;
 }
 

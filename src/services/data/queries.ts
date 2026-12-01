@@ -7,7 +7,7 @@ import { requireSupabase } from "../../lib/supabase";
 import { signedUrl } from "../storageService";
 import type { ProfileRow, EnrollmentRow, CollectionPointRow, StockItemRow, DonationRow, RequestRow, DeliveryRow, StockMovementRow, NotificationRow, SettingsRow, TicketRow, PickupCodeRow, PendingEnrollmentRow, PendingCollectorRow, OpenNeedRow, MyInterestRow } from "./rows";
 import { PROFILE_COLUMNS, ENROLLMENT_COLUMNS, POINT_COLUMNS, STOCK_COLUMNS, DONATION_COLUMNS, REQUEST_COLUMNS, DELIVERY_COLUMNS, MOVEMENT_COLUMNS, NOTIFICATION_COLUMNS, TICKET_COLUMNS, SETTINGS_COLUMNS } from "./columns";
-import { toProfile, toEnrollment, toPoint, toStock, toDonation, toRequest, toMovement, toNotification, toSettings } from "./mappers";
+import { toProfile, toEnrollment, toPoint, toStock, toDonation, toRequest, toMovement, toNotification, toSettings, toTicket } from "./mappers";
 import { unwrap } from "./client";
 
 export interface RemoteSnapshot {
@@ -144,7 +144,7 @@ export async function loadSnapshot(userId: string): Promise<RemoteSnapshot> {
     })),
     movements: movements.map(toMovement),
     notifications: notifications.map(toNotification),
-    tickets: tickets.map((t) => ({ id: t.id, protocol: t.protocol, subject: t.subject, message: t.message, createdAt: t.created_at })),
+    tickets: tickets.map(toTicket),
     settings: settings ? toSettings(settings) : null,
     pickupCodes: Object.fromEntries(codes.map((c) => [c.request_id, c.code])),
     lockedPickupCodes: codes.filter((c) => c.failed_attempts >= PICKUP_CODE_MAX_ATTEMPTS).map((c) => c.request_id),

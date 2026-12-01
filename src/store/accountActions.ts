@@ -1,4 +1,5 @@
 import type { Enrollment, EnrollmentSubmission, SupportTicket, UserSettings } from "../domain/models";
+import { supportAnswerIssue } from "../domain/support";
 import * as api from "../services/dataService";
 import { saveSettings } from "../services/preferencesService";
 import { uploadFile } from "../services/storageService";
@@ -7,7 +8,7 @@ import type { StoreCore } from "./core";
 
 /** Conta, ajuda e configurações. */
 export function createAccountActions(core: StoreCore) {
-  const { mode, profile, setProfile, data, settings, setSettings, patch, run, refresh, isDemo } = core;
+  const { mode, profile, setProfile, data, settings, setSettings, patch, run, refresh, isDemo, ensureActiveAccount } = core;
 
   const openTicket = (subject: string, message: string) =>
     run(async () => {
@@ -16,9 +17,37 @@ export function createAccountActions(core: StoreCore) {
         await refresh();
         return p;
       }
-      const ticket: SupportTicket = { id: localId("tk"), protocol: protocol("SUP"), subject, message, createdAt: new Date().toISOString() };
+      const ticket: SupportTicket = {
+        id: localId("tk"),
+        protocol: protocol("SUP"),
+        userId: profile?.id ?? "",
+        subject,
+        message,
+        status: "open",
+        createdAt: new Date().toISOString(),
+      };
       patch({ tickets: [ticket, ...data.tickets] });
       return ticket.protocol;
+    });
+
+  /** Resposta da equipe (coletor ativo). O autor é avisado por notificação. */
+  const answerTicket = (ticketId: string, answer: string) =>
+    run(async () => {
+      ensureActiveAccount();
+      const issue = supportAnswerIssue(answer);
+      if (issue) throw new Error(`BUSINESS_RULE: ${issue}`);
+      const target = data.tickets.find((ticket) => ticket.id === ticketId);
+      if (!target || target.status !== "open") throw new Error("BUSINESS_RULE: Este atendimento já foi respondido.");
+      if (!isDemo) {
+        await api.answerSupportTicket(ticketId, answer.trim());
+        return refresh();
+      }
+      const answeredAt = new Date().toISOString();
+      patch({
+        tickets: data.tickets.map((ticket) =>
+          ticket.id === ticketId ? { ...ticket, answer: answer.trim(), answeredAt, status: "answered" } : ticket,
+        ),
+      });
     });
 
   const markAllRead = () =>
@@ -81,5 +110,5 @@ export function createAccountActions(core: StoreCore) {
       });
     });
 
-  return { openTicket, markAllRead, updateSettings, updateProfile, saveEnrollment };
+  return { openTicket, answerTicket, markAllRead, updateSettings, updateProfile, saveEnrollment };
 }

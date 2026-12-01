@@ -4,7 +4,8 @@ import { Ionicons } from "@expo/vector-icons";
 import Screen from "../../components/Screen";
 import { Button, Card, Divider, Field, ListRow, Pill, Txt } from "../../components/ui";
 import { env } from "../../config/env";
-import { useApp } from "../../store/AppStore";
+import { ownTickets, ticketStatusMeta } from "../../domain/support";
+import { useApp, useProfile } from "../../store/AppStore";
 import { colors, spacing } from "../../theme";
 import { formatDate } from "../../utils/format";
 import { cleanText } from "../../utils/validation";
@@ -35,6 +36,8 @@ const faq = [
 
 export function HelpScreen() {
   const app = useApp();
+  const profile = useProfile();
+  const tickets = ownTickets(app.tickets, profile.id);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [subject, setSubject] = useState("");
@@ -84,11 +87,25 @@ export function HelpScreen() {
         <Button label="Enviar mensagem" loading={loading} onPress={send} />
         <Button icon="mail-outline" label={env.supportEmail} onPress={() => openUrlSafely(`mailto:${env.supportEmail}`, `Escreva para ${env.supportEmail}.`)} variant="ghost" />
       </Card>
-      {app.tickets.length ? (
+      {tickets.length ? (
         <>
           <Txt variant="h2">Seus atendimentos</Txt>
-          {app.tickets.map((t) => (
-            <ListRow detail={`${t.protocol} · ${formatDate(t.createdAt)}`} icon="chatbubble-ellipses-outline" key={t.id} title={t.subject} tone="trust" trailing={<Pill label="Aberto" tone="amber" />} />
+          {tickets.map((t) => (
+            <View key={t.id} style={{ gap: spacing.xs }}>
+              <ListRow
+                detail={`${t.protocol} · ${formatDate(t.createdAt)}`}
+                icon="chatbubble-ellipses-outline"
+                title={t.subject}
+                tone="trust"
+                trailing={<Pill label={ticketStatusMeta[t.status].label} tone={ticketStatusMeta[t.status].tone} />}
+              />
+              {t.answer ? (
+                <Card>
+                  <Txt variant="label">{`Resposta da equipe${t.answeredAt ? ` · ${formatDate(t.answeredAt)}` : ""}`}</Txt>
+                  <Txt>{t.answer}</Txt>
+                </Card>
+              ) : null}
+            </View>
           ))}
         </>
       ) : null}
