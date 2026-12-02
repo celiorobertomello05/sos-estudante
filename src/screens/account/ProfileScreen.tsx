@@ -102,7 +102,7 @@ export function ProfileScreen() {
         <ListRow flat icon="document-attach-outline" onPress={() => go({ name: "documents" })} title="Meus documentos" />
         {role === "student" ? <ListRow flat icon="school-outline" onPress={() => go({ name: "enrollment" })} title="Escola e matrícula" /> : null}
         {role === "donor" ? <ListRow flat icon="analytics-outline" onPress={() => go({ name: "impact-map" })} title="Impacto das doações" /> : null}
-        {role === "collector" ? <ListRow flat icon="stats-chart-outline" onPress={() => go({ name: "admin" })} title="Painel administrativo" /> : null}
+        {role === "collector" || role === "admin" ? <ListRow flat icon="stats-chart-outline" onPress={() => go({ name: "admin" })} title="Painel administrativo" /> : null}
       </Card>
       <Card padded={false}>
         <Txt variant="caption" style={styles.groupTitle}>

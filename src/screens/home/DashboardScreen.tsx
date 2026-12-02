@@ -2,12 +2,13 @@ import { Pressable, View } from "react-native";
 import Screen, { GlassButton, Hero, HeroStat } from "../../components/Screen";
 import { Avatar, ListRow, Notice, Row, Txt } from "../../components/ui";
 import type { UserRole } from "../../domain/models";
-import { inactiveAccountNotice } from "../../domain/rules";
+import { accountCorrectionNotice, enrollmentHomePrompt, inactiveAccountNotice, requiresAccountApproval } from "../../domain/rules";
 import { useNav } from "../../navigation/Navigator";
 import { useApp, useProfile } from "../../store/AppStore";
 import { colors, spacing } from "../../theme";
 import { firstName } from "../../utils/format";
 import { dashboardContent } from "./dashboardContent";
+import { AdminHome } from "./AdminHome";
 import { CollectorHome, DonorHome, StudentHome } from "./RoleHomes";
 import { Shortcuts } from "./Shortcuts";
 
@@ -16,6 +17,7 @@ const roleHome: Record<UserRole, () => React.JSX.Element> = {
   student: StudentHome,
   donor: DonorHome,
   collector: CollectorHome,
+  admin: AdminHome,
 };
 
 export default function DashboardScreen() {
@@ -24,8 +26,10 @@ export default function DashboardScreen() {
   const profile = useProfile();
   const unread = app.settings.pushEnabled && app.notifications.some((n) => !n.read);
   const inactiveNotice = inactiveAccountNotice(profile.role, profile.status);
+  const correction = accountCorrectionNotice(profile.status, profile.reviewNote);
   const { subtitle, stats, shortcuts } = dashboardContent[profile.role](app);
   const RoleHome = roleHome[profile.role];
+  const enrollmentPrompt = profile.role === "student" ? enrollmentHomePrompt(app.enrollment) : null;
 
   return (
     <Screen
@@ -66,8 +70,18 @@ export default function DashboardScreen() {
           body={inactiveNotice.body}
         />
       ) : null}
-      {profile.role === "student" && app.enrollment?.status !== "verified" ? (
-        <ListRow icon="school-outline" title="Valide sua matrícula" detail="Necessário para solicitar uniformes e materiais" tone="amber" onPress={() => go({ name: "enrollment" })} />
+      {correction ? <Notice tone="rose" icon="create-outline" title={correction.title} body={correction.body} /> : null}
+      {profile.status === "pending" && requiresAccountApproval(profile.role) ? (
+        <ListRow
+          detail={correction ? "Reenvie o documento pedido pelo administrador" : "Confira os documentos enviados para a validação"}
+          icon="document-attach-outline"
+          onPress={() => go({ name: "documents" })}
+          title="Meus documentos"
+          tone="amber"
+        />
+      ) : null}
+      {enrollmentPrompt ? (
+        <ListRow icon="school-outline" title={enrollmentPrompt.title} detail={enrollmentPrompt.detail} tone={enrollmentPrompt.tone} onPress={() => go({ name: "enrollment" })} />
       ) : null}
 
       <Shortcuts items={shortcuts} />

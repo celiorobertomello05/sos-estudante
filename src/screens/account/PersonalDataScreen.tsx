@@ -5,7 +5,8 @@ import { Button, Field } from "../../components/ui";
 import { useNav } from "../../navigation/Navigator";
 import { useApp, useProfile } from "../../store/AppStore";
 import { maskCep, maskCnpj, maskCpf, maskRg, maskPhoneInput } from "../../utils/format";
-import { cleanText, isValidCep, isValidPhone, onlyDigits } from "../../utils/validation";
+import { validateProfileForm } from "../../domain/profileForm";
+import { cleanText, onlyDigits } from "../../utils/validation";
 import { useCepAutofill } from "../../components/useCepAutofill";
 
 export function PersonalDataScreen() {
@@ -23,10 +24,7 @@ export function PersonalDataScreen() {
   const maskedDoc = doc.length === 14 ? maskCnpj(doc) : doc ? maskCpf(doc).replace(/^\d{3}\.\d{3}/, "***.***") : "—";
 
   const save = async () => {
-    const e: Record<string, string> = {};
-    if (cleanText(fullName).split(" ").length < 2) e.fullName = "Informe nome e sobrenome.";
-    if (!isValidPhone(phone)) e.phone = "Telefone inválido.";
-    if (postalCode && !isValidCep(postalCode)) e.postalCode = "CEP inválido.";
+    const e: Record<string, string> = { ...validateProfileForm({ fullName, phone, postalCode }, { fields: ["fullName", "phone", "postalCode"], optionalPostalCode: true }) };
     setErrors(e);
     if (Object.keys(e).length) return;
     setLoading(true);

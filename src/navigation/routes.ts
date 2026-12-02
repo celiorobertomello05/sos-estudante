@@ -36,17 +36,23 @@ export type Route =
   | { name: "admin" }
   | { name: "admin-stock" }
   | { name: "point-new" }
+  | { name: "point-edit"; id: string }
   | { name: "needs" }
   | { name: "need-detail"; id: string }
   | { name: "need-success"; id: string }
   | { name: "reviews" }
+  | { name: "support-tickets" }
   | { name: "impact-map" };
 
 export type RouteName = Route["name"];
 
 export const publicRoutes: RouteName[] = ["splash", "onboarding", "login", "register", "forgot-password"];
 
-/** Telas restritas. As que não aparecem aqui ficam liberadas para todos os papéis logados. */
+/**
+ * Telas restritas. As que não aparecem aqui ficam liberadas para todos os papéis logados.
+ * Validações, pontos de coleta e atendimentos são do admin; o coletor (voluntário)
+ * mantém triagem, estoque, pedidos e entregas.
+ */
 export const routeRoles: Partial<Record<RouteName, UserRole[]>> = {
   donate: ["donor"],
   "donation-success": ["donor"],
@@ -57,14 +63,16 @@ export const routeRoles: Partial<Record<RouteName, UserRole[]>> = {
   triage: ["collector"],
   distribution: ["collector"],
   delivery: ["collector"],
-  admin: ["collector"],
+  admin: ["collector", "admin"],
   "admin-stock": ["collector"],
-  "point-new": ["collector"],
+  "point-new": ["admin"],
+  "point-edit": ["admin"],
   needs: ["donor"],
   "need-detail": ["donor"],
   "need-success": ["donor"],
-  reviews: ["collector"],
-  "impact-map": ["collector", "donor"],
+  reviews: ["admin"],
+  "support-tickets": ["admin"],
+  "impact-map": ["collector", "donor", "admin"],
   "request-detail": ["student", "collector"],
 };
 
@@ -84,10 +92,12 @@ export const operationalRoutes: RouteName[] = [
   "admin",
   "admin-stock",
   "point-new",
+  "point-edit",
   "needs",
   "need-detail",
   "need-success",
   "reviews",
+  "support-tickets",
 ];
 
 export function requiresActiveAccount(route: RouteName) {

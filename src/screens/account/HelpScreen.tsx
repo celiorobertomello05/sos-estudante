@@ -4,7 +4,8 @@ import { Ionicons } from "@expo/vector-icons";
 import Screen from "../../components/Screen";
 import { Button, Card, Divider, Field, ListRow, Pill, Txt } from "../../components/ui";
 import { env } from "../../config/env";
-import { useApp } from "../../store/AppStore";
+import { ownTickets, ticketStatusMeta } from "../../domain/support";
+import { useApp, useProfile } from "../../store/AppStore";
 import { colors, spacing } from "../../theme";
 import { formatDate } from "../../utils/format";
 import { cleanText } from "../../utils/validation";
@@ -15,7 +16,7 @@ const faq = [
   { q: "Quem pode solicitar itens?", a: "Alunos da rede pública com matrícula ativa e folha resumo do CadÚnico, ambas validadas pela equipe. Cada pedido aceita até 5 itens, com até 5 unidades cada, e até 3 pedidos em andamento." },
   { q: "Existe limite de pedidos?", a: "Sim. Em 12 meses cada aluno pode receber até 2 camisas e 1 kit escolar. Depois de uma entrega, a mesma categoria só pode ser pedida de novo após 6 meses." },
   { q: "Como envio minha matrícula?", a: "Em Perfil > Matrícula, informe escola, número, série e validade e anexe a declaração de matrícula e a folha resumo do CadÚnico. A equipe analisa e avisa o resultado por notificação; se recusar, o motivo aparece na tela." },
-  { q: "Como funciona a retirada?", a: "Quando o pedido fica pronto, você recebe um código de 4 dígitos. Mostre-o ao distribuidor no ponto escolhido, que registra a foto dos itens e a sua assinatura." },
+  { q: "Como funciona a retirada?", a: "Quando o pedido fica pronto, você recebe um código de 4 dígitos. Mostre-o ao voluntário no ponto escolhido, que registra a foto dos itens e a sua assinatura." },
   { q: "Meu código de retirada foi bloqueado. E agora?", a: "O código é bloqueado após 5 tentativas erradas. Abra o pedido e gere um código novo; as tentativas voltam a zero. Só você, dono do pedido, pode gerar outro." },
   { q: "Posso cancelar um pedido?", a: "Sim, enquanto ele estiver em análise, aprovado ou em separação. Depois de pronto para retirada, fale com o atendimento." },
   { q: "Como faço uma doação?", a: "Em Doar, escolha categoria, tamanho, quantidade e conservação, selecione o ponto parceiro e o horário. A entrega é feita por você no ponto." },
@@ -24,7 +25,7 @@ const faq = [
   { q: "Como encontro o ponto mais perto?", a: "Em Locais de retirada, escolha “onde estou”, “casa” ou “escola” e defina o raio de 2 a 20 km. Toque no mapa para ampliá-lo." },
   { q: "Esqueci minha senha", a: "Na tela de login, toque em “Esqueci minha senha” e siga o link enviado ao seu e-mail." },
   { q: "LGPD: quais dados vocês coletam e para quê?", a: "Nome, e-mail, telefone, CPF ou CNPJ, RG, data de nascimento (alunos), CEP e endereço, além dos documentos de matrícula e CadÚnico e da foto e assinatura da retirada. Usamos apenas para validar a elegibilidade, organizar doações e entregas e prevenir fraudes (LGPD, art. 6º e 7º)." },
-  { q: "LGPD: quem pode ver os meus dados?", a: "Doadores não veem dados de alunos. Distribuidores não acessam seu CPF e só veem seus documentos enquanto a sua validação está pendente. Cada ação da equipe fica registrada em log de auditoria." },
+  { q: "LGPD: quem pode ver os meus dados?", a: "Doadores não veem dados de alunos. Voluntários não acessam seu CPF e só veem seus documentos enquanto a sua validação está pendente. Cada ação da equipe fica registrada em log de auditoria." },
   { q: "LGPD: onde meus dados ficam guardados?", a: "No Supabase, em servidor no Brasil (São Paulo), com conexão criptografada. Documentos, fotos e assinaturas ficam em armazenamento privado e são abertos por links temporários de 1 hora. Nunca em pasta pública." },
   { q: "LGPD: o aplicativo guarda a minha localização?", a: "Não. A localização e o endereço de casa ou escola são usados só no seu aparelho para calcular a distância até os pontos. Essas coordenadas não são enviadas nem gravadas em nossos servidores." },
   { q: "LGPD: quais são os meus direitos?", a: "Você pode pedir: confirmação de que tratamos seus dados, acesso, correção, anonimização, bloqueio ou eliminação de dados desnecessários, portabilidade, informação sobre com quem compartilhamos e revogação do consentimento (art. 18). O CPF e o RG só mudam pelo atendimento, para evitar fraude." },
@@ -35,6 +36,8 @@ const faq = [
 
 export function HelpScreen() {
   const app = useApp();
+  const profile = useProfile();
+  const tickets = ownTickets(app.tickets, profile.id);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [subject, setSubject] = useState("");
@@ -84,11 +87,25 @@ export function HelpScreen() {
         <Button label="Enviar mensagem" loading={loading} onPress={send} />
         <Button icon="mail-outline" label={env.supportEmail} onPress={() => openUrlSafely(`mailto:${env.supportEmail}`, `Escreva para ${env.supportEmail}.`)} variant="ghost" />
       </Card>
-      {app.tickets.length ? (
+      {tickets.length ? (
         <>
           <Txt variant="h2">Seus atendimentos</Txt>
-          {app.tickets.map((t) => (
-            <ListRow detail={`${t.protocol} · ${formatDate(t.createdAt)}`} icon="chatbubble-ellipses-outline" key={t.id} title={t.subject} tone="trust" trailing={<Pill label="Aberto" tone="amber" />} />
+          {tickets.map((t) => (
+            <View key={t.id} style={{ gap: spacing.xs }}>
+              <ListRow
+                detail={`${t.protocol} · ${formatDate(t.createdAt)}`}
+                icon="chatbubble-ellipses-outline"
+                title={t.subject}
+                tone="trust"
+                trailing={<Pill label={ticketStatusMeta[t.status].label} tone={ticketStatusMeta[t.status].tone} />}
+              />
+              {t.answer ? (
+                <Card>
+                  <Txt variant="label">{`Resposta da equipe${t.answeredAt ? ` · ${formatDate(t.answeredAt)}` : ""}`}</Txt>
+                  <Txt>{t.answer}</Txt>
+                </Card>
+              ) : null}
+            </View>
           ))}
         </>
       ) : null}

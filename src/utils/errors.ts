@@ -53,11 +53,28 @@ export function isNotAllowedError(error: unknown): boolean {
   return /NOT_ALLOWED|permission denied|row-level security/i.test(message);
 }
 
+export const DUPLICATE_DOCUMENT_MESSAGE = "Este CPF/CNPJ já está cadastrado.";
+
+/**
+ * Violação do índice único de CPF/CNPJ (`profiles_document_unique`,
+ * SQLSTATE 23505): outra conta já usa o documento.
+ */
+export function isDuplicateDocumentError(error: unknown): boolean {
+  const { message, code } = errorParts(error);
+  return /profiles_document_unique/.test(message) && (code === "" || code === "23505");
+}
+
 export function friendlyErrorMessage(error: unknown): string {
   const { message } = errorParts(error);
   if (isSchemaUnavailableError(error)) return SERVICE_UNAVAILABLE_MESSAGE;
   if (/invalid login credentials/i.test(message)) return "E-mail ou senha incorretos.";
   if (/email not confirmed/i.test(message)) return "Confirme seu e-mail antes de entrar.";
+  if (isDuplicateDocumentError(error)) return DUPLICATE_DOCUMENT_MESSAGE;
+  // O Auth esconde a causa quando o gatilho de perfil falha no cadastro; com
+  // documento e data já saneados no servidor, o motivo provável é CPF/CNPJ repetido.
+  if (/database error saving new user/i.test(message)) {
+    return "Não foi possível criar a conta. Se este CPF/CNPJ já está cadastrado, entre com a conta existente.";
+  }
   if (/already registered|already exists|duplicate/i.test(message)) return "Já existe uma conta com esses dados.";
   if (/network|fetch/i.test(message)) return "Sem conexão. Verifique sua internet e tente novamente.";
   if (/PICKUP_CODE_INVALID/.test(message)) return "Código de retirada incorreto.";

@@ -1,5 +1,6 @@
 /** Escritas: sempre por RPC, que valida papel, status e regras no servidor. */
 import type { DonorKind, Enrollment, ItemCategory, ItemCondition, MovementType, RequestItem, RequestStatus, UserSettings } from "../../domain/models";
+import type { AccountReviewDecision } from "../../domain/accountReview";
 import { requireSupabase } from "../../lib/supabase";
 import type { DonationRow, IdRow, ProtocolRow } from "./rows";
 import { toDonation } from "./mappers";
@@ -95,6 +96,10 @@ export async function openSupportTicket(subject: string, message: string) {
   return row.protocol;
 }
 
+export async function answerSupportTicket(ticketId: string, answer: string) {
+  await unwrap(requireSupabase().rpc("answer_support_ticket", { p_ticket: ticketId, p_answer: answer }));
+}
+
 export async function markNotificationsRead() {
   await unwrap(requireSupabase().from("notifications").update({ read_at: new Date().toISOString() }).is("read_at", null));
 }
@@ -182,8 +187,14 @@ export async function reviewEnrollment(enrollmentId: string, decision: "verify" 
   );
 }
 
-export async function reviewCollector(profileId: string, decision: "approve" | "reject") {
-  await unwrap(requireSupabase().rpc("review_collector", { p_profile_id: profileId, p_decision: decision }));
+export async function reviewAccount(profileId: string, decision: AccountReviewDecision, note: string) {
+  await unwrap(
+    requireSupabase().rpc("review_account", {
+      p_profile_id: profileId,
+      p_decision: decision,
+      p_note: note || null,
+    }),
+  );
 }
 
 export async function createCollectionPoint(input: {
@@ -206,6 +217,28 @@ export async function createCollectionPoint(input: {
       p_longitude: input.longitude,
     }),
   );
+}
+
+export async function updateCollectionPoint(
+  id: string,
+  input: { name: string; address: string; district: string; hours: string; capacity: number; latitude: number; longitude: number },
+) {
+  await unwrap(
+    requireSupabase().rpc("update_collection_point", {
+      p_id: id,
+      p_name: input.name,
+      p_address: input.address,
+      p_district: input.district,
+      p_hours: input.hours,
+      p_capacity: input.capacity,
+      p_latitude: input.latitude,
+      p_longitude: input.longitude,
+    }),
+  );
+}
+
+export async function setCollectionPointActive(id: string, active: boolean) {
+  await unwrap(requireSupabase().rpc("set_collection_point_active", { p_id: id, p_active: active }));
 }
 
 export async function expressInterest(needId: string) {

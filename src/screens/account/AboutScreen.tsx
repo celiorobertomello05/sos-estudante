@@ -12,7 +12,7 @@ const steps = [
   { icon: "heart-outline", title: "Doadores", body: "Entregam uniformes e materiais em bom estado nos pontos parceiros." },
   { icon: "funnel-outline", title: "Triagem", body: "A equipe confere estado, higienização e tamanho antes de ir para o estoque." },
   { icon: "school-outline", title: "Estudantes", body: "Alunos da rede pública com matrícula e CadÚnico validados solicitam os itens." },
-  { icon: "cube-outline", title: "Retirada", body: "O distribuidor entrega no ponto escolhido, com código, foto e assinatura." },
+  { icon: "cube-outline", title: "Retirada", body: "O voluntário entrega no ponto escolhido, com código, foto e assinatura." },
 ] as const;
 
 const docs = {
@@ -26,7 +26,7 @@ const docs = {
   privacy: [
     "Coletamos somente o necessário para validar cadastros, organizar doações e entregas e prevenir fraudes (LGPD, arts. 6º e 7º).",
     "Seus documentos, fotos e assinaturas ficam em armazenamento privado, em servidor no Brasil, e só são abertos por links temporários.",
-    "Distribuidores não acessam seu CPF e só veem seus documentos enquanto a validação está pendente. Doadores não veem dados de alunos.",
+    "Voluntários não acessam seu CPF e só veem seus documentos enquanto a validação está pendente. Doadores não veem dados de alunos.",
     "A localização e os endereços de casa e escola são usados só no aparelho para calcular distâncias; não são enviados ao servidor.",
     "Não vendemos nem compartilhamos seus dados para publicidade.",
     "Você pode pedir confirmação, acesso, correção, bloqueio, eliminação ou portabilidade dos dados (art. 18) em Central de ajuda > Falar com o atendimento. Respondemos em até 15 dias.",

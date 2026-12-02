@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Alert } from "react-native";
 import Screen from "../../components/Screen";
+import { useLoadOnce } from "../../components/useLoadOnce";
 import { Button, Card, EmptyState, InfoRows, Notice, Txt } from "../../components/ui";
 import { categoryLabels } from "../../domain/labels";
 import { interestedLabel, needTitle } from "../../domain/needs";
@@ -18,22 +19,15 @@ export function NeedDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const { loadNeeds } = app;
-
-  useEffect(() => {
-    let active = true;
-    loadNeeds().then((result) => {
-      if (!active) return;
+  useLoadOnce(
+    app.loadNeeds,
+    (result) => {
       setLoading(false);
       if (!result.ok || !result.value) return setError(result.error ?? "Não foi possível carregar a necessidade.");
       setNeed(result.value.needs.find((item) => item.id === id) ?? null);
-    });
-    return () => {
-      active = false;
-    };
-    // Carrega uma vez ao abrir a tela.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+    },
+    id,
+  );
 
   const confirm = () =>
     Alert.alert("Demonstrar interesse", "Vamos avisar o estudante, sem revelar quem é você. Depois, leve a doação a um ponto parceiro.", [

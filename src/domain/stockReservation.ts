@@ -45,3 +45,29 @@ export function allocateApprovedQuantities(
   }
   return result;
 }
+
+type StockLine = { category: ItemCategory; quantity: number };
+type RequestHolding = { id: string; status: RequestStatus; items: readonly RequestItem[] };
+
+/**
+ * Saldo livre por categoria (estoque − reservas de pedidos aprovados, em
+ * separação ou prontos), nunca negativo. É o número mostrado como "disponível".
+ */
+export function availableStockByCategory(
+  stock: readonly StockLine[],
+  requests: readonly RequestHolding[],
+): Partial<Record<ItemCategory, number>> {
+  const total: Partial<Record<ItemCategory, number>> = {};
+  for (const item of stock) total[item.category] = (total[item.category] ?? 0) + item.quantity;
+  const reserved = reservedStockByCategory(requests);
+  const available: Partial<Record<ItemCategory, number>> = {};
+  for (const category of Object.keys(total) as ItemCategory[]) {
+    available[category] = Math.max(0, (total[category] ?? 0) - (reserved[category] ?? 0));
+  }
+  return available;
+}
+
+/** Soma do saldo livre de todas as categorias. */
+export function totalAvailableStock(stock: readonly StockLine[], requests: readonly RequestHolding[]): number {
+  return Object.values(availableStockByCategory(stock, requests)).reduce((sum, value) => sum + (value ?? 0), 0);
+}

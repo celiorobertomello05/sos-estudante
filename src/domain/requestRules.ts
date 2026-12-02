@@ -50,6 +50,14 @@ export function isAwaitingTriage(status: DonationStatus) {
   return donationStatusesAwaitingTriage.includes(status);
 }
 
+/** O que fica indisponível para cada papel enquanto o cadastro está em análise. */
+const pendingOperations: Record<UserRole, string> = {
+  student: "As solicitações de itens",
+  donor: "O agendamento de doações",
+  collector: "As operações de triagem e entrega",
+  admin: "As validações e a gestão de pontos e atendimentos",
+};
+
 /**
  * Explica a uma conta não ativa por que as operações estão indisponíveis.
  * Retorna `null` para conta ativa. É experiência de uso: o servidor continua
@@ -63,15 +71,9 @@ export function inactiveAccountNotice(role: UserRole, status: AccountStatus): { 
       body: "As operações estão suspensas para esta conta. Fale com o suporte em Ajuda para entender o motivo.",
     };
   }
-  const operations =
-    role === "collector"
-      ? "As operações de triagem e entrega"
-      : role === "donor"
-        ? "O agendamento de doações"
-        : "As solicitações de itens";
   return {
     title: "Cadastro em análise",
-    body: `${operations} serão liberadas após a aprovação da instituição.`,
+    body: `${pendingOperations[role]} serão liberadas após a aprovação da instituição.`,
   };
 }
 
@@ -96,4 +98,31 @@ export function validateRequestItems(items: RequestItem[]): string | null {
 
 export function isValidPickupCode(value: string) {
   return new RegExp(`^\\d{${RULES.pickupCodeLength}}$`).test(value);
+}
+
+/**
+ * Última etapa da linha do tempo garantidamente concluída em cada situação
+ * (índice em REQUEST_STEPS). Cancelado não avança nenhuma etapa.
+ */
+const lastStepReachedByStatus: Record<RequestStatus, number> = {
+  in_review: 0,
+  approved: 1,
+  separating: 2,
+  ready: 4,
+  delivered: 5,
+  cancelled: -1,
+};
+
+/**
+ * Etapas da linha do tempo com a marcação de concluída. Uma etapa anterior a
+ * outra já concluída (ou ao ponto em que o pedido está) também está concluída,
+ * mesmo que o evento dela não tenha data registrada.
+ */
+export function requestTimelineSteps(
+  timeline: readonly { label: string; at?: string }[],
+  status: RequestStatus,
+): { label: string; at?: string; done: boolean }[] {
+  const lastWithDate = timeline.reduce((last, step, index) => (step.at ? index : last), -1);
+  const reached = Math.max(lastWithDate, lastStepReachedByStatus[status]);
+  return timeline.map((step, index) => ({ label: step.label, at: step.at, done: index <= reached }));
 }

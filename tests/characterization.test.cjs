@@ -28,6 +28,10 @@ const pureModules = [
   "src/domain/documents.ts",
   "src/domain/schedule.ts",
   "src/domain/statistics.ts",
+  "src/domain/support.ts",
+  "src/domain/pointVisibility.ts",
+  "src/domain/profileForm.ts",
+  "src/domain/accountReview.ts",
   "src/data/seed.ts",
   "src/utils/validation.ts",
   "src/utils/format.ts",
@@ -60,6 +64,7 @@ const location = require(path.join(compiledRoot, "src/domain/location.js"));
 const pointSearch = require(path.join(compiledRoot, "src/domain/pointSearch.js"));
 const models = require(path.join(compiledRoot, "src/domain/models.js"));
 const statistics = require(path.join(compiledRoot, "src/domain/statistics.js"));
+const support = require(path.join(compiledRoot, "src/domain/support.js"));
 const seed = require(path.join(compiledRoot, "src/data/seed.js"));
 const validation = require(path.join(compiledRoot, "src/utils/validation.js"));
 const format = require(path.join(compiledRoot, "src/utils/format.js"));
@@ -68,6 +73,9 @@ const errors = require(path.join(compiledRoot, "src/utils/errors.js"));
 const authLinks = require(path.join(compiledRoot, "src/utils/authLinks.js"));
 const routes = require(path.join(compiledRoot, "src/navigation/routes.js"));
 const layout = require(path.join(compiledRoot, "src/theme/layout.js"));
+const pointVisibility = require(path.join(compiledRoot, "src/domain/pointVisibility.js"));
+const profileForm = require(path.join(compiledRoot, "src/domain/profileForm.js"));
+const labels = require(path.join(compiledRoot, "src/domain/labels.js"));
 
 test.after(() => {
   fs.rmSync(compiledRoot, { force: true, recursive: true });
@@ -939,9 +947,10 @@ test("nomes legíveis para os documentos enviados no cadastro e na matrícula", 
   assert.equal(rules.documentFileLabel("uid/.jpg"), "Documento");
 });
 
-test("tela de validações é só da equipe ativa", () => {
-  assert.equal(routes.canAccess("reviews", "collector", "active"), true);
-  assert.equal(routes.canAccess("reviews", "collector", "pending"), false);
+test("tela de validações é só do admin ativo", () => {
+  assert.equal(routes.canAccess("reviews", "admin", "active"), true);
+  assert.equal(routes.canAccess("reviews", "admin", "pending"), false);
+  assert.equal(routes.canAccess("reviews", "collector", "active"), false);
   assert.equal(routes.canAccess("reviews", "student", "active"), false);
   assert.equal(routes.canAccess("reviews", "donor", "active"), false);
   assert.equal(seed.demoPendingReviews.enrollments.length > 0, true);
@@ -1277,4 +1286,593 @@ test("alta demanda conta pedidos em aberto por ponto", () => {
   ];
   assert.deepEqual([...statistics.highDemandPointIds(pedidos)], ["p1"]);
   assert.deepEqual([...statistics.highDemandPointIds(pedidos, 1)].sort(), ["p1", "p2"]);
+});
+
+test("atendimentos: equipe vê abertos primeiro e o usuário só os próprios", () => {
+  const tickets = [
+    { id: "a", userId: "u1", status: "answered", createdAt: "2026-11-20T10:00:00Z" },
+    { id: "b", userId: "u2", status: "open", createdAt: "2026-11-22T10:00:00Z" },
+    { id: "c", userId: "u1", status: "open", createdAt: "2026-11-21T10:00:00Z" },
+    { id: "d", userId: "u2", status: "closed", createdAt: "2026-11-23T10:00:00Z" },
+  ];
+  // Abertos do mais antigo ao mais novo; depois os demais, do mais recente.
+  assert.deepEqual(support.sortTicketsForTeam(tickets).map((t) => t.id), ["c", "b", "d", "a"]);
+  assert.deepEqual(support.ownTickets(tickets, "u1").map((t) => t.id), ["a", "c"]);
+  // Resposta: 5 a 1000 caracteres, sem contar espaços nas pontas.
+  assert.match(support.supportAnswerIssue("  ok  "), /entre 5 e 1000/);
+  assert.equal(support.supportAnswerIssue("Pode reagendar."), null);
+  assert.match(support.supportAnswerIssue("x".repeat(1001)), /entre 5 e 1000/);
+  assert.equal(routes.canAccess("support-tickets", "admin"), true);
+  assert.equal(routes.canAccess("support-tickets", "collector"), false);
+  assert.equal(routes.canAccess("support-tickets", "student"), false);
+  assert.equal(routes.canAccess("support-tickets", "admin", "pending"), false);
+});
+
+test("servidor: coletor ativo lê e responde atendimentos (migration 20261201110000)", () => {
+  const sql = fs.readFileSync(
+    path.join(projectRoot, "supabase/migrations/20261201110000_team_support_tickets.sql"),
+    "utf8",
+  );
+  assert.match(sql, /^begin;/m);
+  assert.match(sql, /^commit;/m);
+  assert.match(sql, /add column answer text check \(answer is null or char_length\(answer\) <= 1000\)/);
+  assert.match(sql, /add column answered_at timestamptz/);
+  assert.match(sql, /add column answered_by uuid references public\.profiles \(id\)/);
+  // Leitura da equipe só para coletor ativo; escrita direta continua revogada.
+  assert.match(sql, /on public\.support_tickets\s+for select to authenticated\s+using \(\(select public\.is_collector\(\)\)\)/);
+  assert.match(sql, /revoke all on table public\.support_tickets from anon;/);
+  assert.match(sql, /revoke insert, update, delete on table public\.support_tickets from authenticated;/);
+  // RPC: coletor ativo, 5–1000 caracteres, só atendimento aberto, avisa com protocolo e audita.
+  assert.match(sql, /function public\.answer_support_ticket\(p_ticket uuid, p_answer text\)/);
+  assert.match(sql, /security definer\s+set search_path = ''/);
+  assert.match(sql, /if not public\.is_collector\(\) then\s+raise exception 'NOT_ALLOWED'/);
+  assert.match(sql, /char_length\(v_answer\) < 5 or char_length\(v_answer\) > 1000/);
+  assert.match(sql, /v_ticket\.status <> 'open'/);
+  assert.match(sql, /status = 'answered'/);
+  assert.match(sql, /public\.notify\(\s+v_ticket\.user_id,[\s\S]*v_ticket\.protocol/);
+  assert.match(sql, /public\.audit\('answer_support_ticket'/);
+  assert.match(sql, /revoke execute on function public\.answer_support_ticket\(uuid, text\) from public, anon;/);
+  assert.match(sql, /grant execute on function public\.answer_support_ticket\(uuid, text\) to authenticated;/);
+});
+
+test("pontos inativos: admin e coletor veem; estudante e doador veem os ativos", () => {
+  const pontos = [
+    { id: "a", active: true },
+    { id: "b", active: false },
+    { id: "c", active: true },
+  ];
+  assert.deepEqual(pointVisibility.visiblePointsFor("collector", pontos).map((p) => p.id), ["a", "b", "c"]);
+  assert.deepEqual(pointVisibility.visiblePointsFor("admin", pontos).map((p) => p.id), ["a", "b", "c"]);
+  assert.deepEqual(pointVisibility.visiblePointsFor("student", pontos).map((p) => p.id), ["a", "c"]);
+  assert.deepEqual(pointVisibility.visiblePointsFor("donor", pontos).map((p) => p.id), ["a", "c"]);
+  assert.deepEqual(pointVisibility.visiblePointsFor(null, pontos).map((p) => p.id), ["a", "c"]);
+  assert.deepEqual(pointVisibility.activePoints(pontos).map((p) => p.id), ["a", "c"]);
+  // Não altera a lista original.
+  assert.equal(pontos.length, 3);
+  assert.equal(routes.canAccess("point-edit", "admin"), true);
+  assert.equal(routes.canAccess("point-edit", "collector"), false);
+  assert.equal(routes.canAccess("point-edit", "donor"), false);
+  assert.equal(routes.canAccess("point-edit", "admin", "pending"), false);
+});
+
+test("servidor: coletor edita e desativa ponto e avisa pedidos em aberto (migration 20261201120000)", () => {
+  const sql = fs.readFileSync(
+    path.join(projectRoot, "supabase/migrations/20261201120000_update_collection_point.sql"),
+    "utf8",
+  );
+  assert.match(sql, /^begin;/m);
+  assert.match(sql, /^commit;/m);
+  // Reaproveita a coluna is_active existente (sem coluna duplicada).
+  assert.doesNotMatch(sql, /add column/i);
+  // Leitura: ativos para todos; coletor ativo vê os inativos; dono vê o ponto do próprio pedido/doação.
+  assert.match(sql, /drop policy if exists "pontos para contas ativas" on public\.collection_points;/);
+  assert.match(sql, /is_active\s+or \(select public\.is_collector\(\)\)/);
+  assert.match(sql, /r\.student_id = \(select auth\.uid\(\)\)/);
+  assert.match(sql, /d\.donor_id = \(select auth\.uid\(\)\)/);
+  // update_collection_point: mesmas validações do cadastro, ignorando o próprio ponto na duplicidade.
+  assert.match(sql, /function public\.update_collection_point\(\s+p_id uuid,\s+p_name text,\s+p_address text,\s+p_district text,\s+p_hours text,\s+p_capacity integer,\s+p_latitude double precision,\s+p_longitude double precision\s+\)/);
+  assert.match(sql, /char_length\(v_name\) not between 3 and 80/);
+  assert.match(sql, /char_length\(v_address\) not between 5 and 150/);
+  assert.match(sql, /char_length\(v_district\) not between 2 and 60/);
+  assert.match(sql, /char_length\(v_hours\) not between 3 and 80/);
+  assert.match(sql, /p_capacity not between 1 and 100/);
+  assert.match(sql, /p_latitude not between -90 and 90/);
+  assert.match(sql, /id <> p_id and lower\(name\) = lower\(v_name\)/);
+  assert.match(sql, /public\.audit\('update_collection_point'/);
+  // set_collection_point_active: liga/desliga is_active e audita.
+  assert.match(sql, /function public\.set_collection_point_active\(p_id uuid, p_active boolean\)/);
+  assert.match(sql, /update public\.collection_points set is_active = p_active where id = p_id;/);
+  assert.match(sql, /'deactivate_collection_point'/);
+  // Só coletor ativo, em ambas as RPCs.
+  assert.equal(sql.match(/if not public\.is_collector\(\) then\s+raise exception 'NOT_ALLOWED'/g).length, 2);
+  assert.equal(sql.match(/security definer\s+set search_path = ''/g).length, 2);
+  // RF03: avisa estudantes com pedido em aberto naquele ponto, ao alterar e ao desativar.
+  assert.equal(sql.match(/r\.point_id = p_id and r\.status not in \('delivered', 'cancelled'\)/g).length, 2);
+  assert.match(sql, /'Ponto de retirada atualizado'/);
+  assert.match(sql, /'Ponto de retirada desativado'/);
+  assert.match(sql, /perform public\.notify\(\s+v_req\.student_id,/);
+  for (const signature of [
+    "update_collection_point(uuid, text, text, text, text, integer, double precision, double precision)",
+    "set_collection_point_active(uuid, boolean)",
+  ]) {
+    assert.ok(sql.includes(`revoke execute on function public.${signature} from public, anon;`), signature);
+    assert.ok(sql.includes(`grant execute on function public.${signature} to authenticated;`), signature);
+  }
+});
+
+test("servidor: CPF/CNPJ validado e único (migration 20261201130000)", () => {
+  const sql = fs.readFileSync(
+    path.join(projectRoot, "supabase/migrations/20261201130000_validate_document.sql"),
+    "utf8",
+  );
+  assert.match(sql, /^begin;/m);
+  assert.match(sql, /^commit;/m);
+  // Validação de dígitos verificadores no servidor, rejeitando sequências repetidas.
+  assert.match(sql, /function public\.is_valid_cpf_cnpj\(p text\) returns boolean\s+language plpgsql\s+immutable/);
+  assert.match(sql, /v = repeat\(left\(v, 1\), v_len\)/);
+  assert.match(sql, /array\[6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2\]/);
+  assert.ok(sql.includes("revoke execute on function public.is_valid_cpf_cnpj(text) from public, anon;"));
+  // Cadastro: documento inválido vira null e birth_date inválida não derruba o gatilho.
+  const handle = sql.slice(sql.indexOf("function public.handle_new_user()"), sql.indexOf("function public.complete_profile("));
+  assert.match(handle, /security definer set search_path = ''/);
+  assert.match(handle, /not public\.is_valid_cpf_cnpj\(v_document\) then\s+v_document := null;/);
+  // Qualquer erro do ::date (formato, fuso, intervalo) vira null, sem derrubar o cadastro.
+  assert.match(
+    handle,
+    /begin\s+v_birth_date := nullif\(new\.raw_user_meta_data ->> 'birth_date', ''\)::date;\s+exception when others then\s+v_birth_date := null;\s+end;/,
+  );
+  // Completar cadastro: recusa documento inválido ou repetido com BUSINESS_RULE.
+  const complete = sql.slice(sql.indexOf("function public.complete_profile("));
+  assert.match(complete, /security definer\s+set search_path = ''/);
+  assert.match(complete, /or not public\.is_valid_cpf_cnpj\(v_document\) then\s+raise exception 'BUSINESS_RULE: Documento inválido\.'/);
+  assert.match(complete, /document = v_document and id <> auth\.uid\(\)\) then\s+raise exception 'BUSINESS_RULE: Este CPF\/CNPJ já está cadastrado\.'/);
+  const signature = "complete_profile(text, text, text, date, text, text, text, text)";
+  assert.ok(sql.includes(`revoke execute on function public.${signature} from public, anon;`));
+  assert.ok(sql.includes(`grant execute on function public.${signature} to authenticated;`));
+  // Índice único parcial, criado só se não houver duplicados.
+  assert.match(sql, /having count\(\*\) > 1\s+\) then\s+raise notice/);
+  assert.match(sql, /create unique index if not exists profiles_document_unique\s+on public\.profiles \(document\)\s+where document is not null;/);
+});
+
+test("erros: CPF/CNPJ repetido vira mensagem amigável", () => {
+  const unique = {
+    code: "23505",
+    message: 'duplicate key value violates unique constraint "profiles_document_unique"',
+  };
+  assert.equal(errors.isDuplicateDocumentError(unique), true);
+  assert.equal(errors.friendlyErrorMessage(unique), "Este CPF/CNPJ já está cadastrado.");
+  assert.equal(
+    errors.friendlyErrorMessage({ code: "P0001", message: "BUSINESS_RULE: Este CPF/CNPJ já está cadastrado." }),
+    "Este CPF/CNPJ já está cadastrado.",
+  );
+  assert.equal(
+    errors.friendlyErrorMessage({ code: "23505", message: 'duplicate key value violates unique constraint "requests_pkey"' }),
+    "Já existe uma conta com esses dados.",
+  );
+  assert.match(errors.friendlyErrorMessage(new Error("Database error saving new user")), /CPF\/CNPJ já está cadastrado/);
+});
+
+test("servidor: documentos do aluno imutáveis após verificação (migration 20261201140000)", () => {
+  const sql = fs.readFileSync(
+    path.join(projectRoot, "supabase/migrations/20261201140000_documents_immutable.sql"),
+    "utf8",
+  ).replace(/--.*$/gm, "");
+  assert.match(sql, /^begin;/m);
+  assert.match(sql, /^commit;/m);
+  assert.ok(sql.includes('drop policy if exists "documentos próprios" on storage.objects;'));
+  assert.doesNotMatch(sql, /for all/i);
+  const own = /bucket_id = 'documents' and \(storage\.foldername\(name\)\)\[1\] = auth\.uid\(\)::text/;
+  const policy = (name) => {
+    const start = sql.indexOf(`create policy "${name}"`);
+    assert.ok(start >= 0, name);
+    const end = sql.indexOf(";", start);
+    return sql.slice(start, end).replace(/\s+/g, " ");
+  };
+  assert.match(policy("documentos próprios leitura"), /for select to authenticated using/);
+  assert.match(policy("documentos próprios leitura"), own);
+  assert.match(policy("documentos próprios envio"), /for insert to authenticated with check/);
+  assert.match(policy("documentos próprios envio"), own);
+  const notVerified = /not exists \( select 1 from public\.enrollments e where e\.student_id = auth\.uid\(\) and e\.status = 'verified' \)/g;
+  const update = policy("documentos próprios troca antes da verificação");
+  assert.match(update, /for update to authenticated using/);
+  assert.equal(update.match(notVerified)?.length, 2, "using e with check exigem matrícula não verificada");
+  const remove = policy("documentos próprios exclusão antes da verificação");
+  assert.match(remove, /for delete to authenticated using/);
+  assert.equal(remove.match(notVerified)?.length, 1);
+  // A leitura da equipe para revisão continua em outra migration, sem ser removida aqui.
+  assert.doesNotMatch(sql, /documentos em revisão para equipe ativa/);
+});
+
+test("app: documentos enviados sem upsert e com nome único por envio", () => {
+  const source = fs.readFileSync(path.join(projectRoot, "src/services/storageService.ts"), "utf8");
+  assert.doesNotMatch(source, /upsert:\s*true/);
+  assert.match(source, /upsert: bucket !== "documents"/);
+  assert.equal(documents.accountDocumentPath("u1", "documento-com-foto", 1700000000000), "u1/1700000000000-documento-com-foto.jpg");
+  assert.deepEqual(documents.uploadedAccountDocuments(["u1/1700000000000-documento-com-foto.jpg"]), ["documento-com-foto"]);
+  const store = fs.readFileSync(path.join(projectRoot, "src/store/AppStore.tsx"), "utf8");
+  for (const call of store.match(/accountDocumentPath\([^)]*\)/g) ?? []) assert.match(call, /Date\.now\(\)/, call);
+});
+
+test("validação de perfil: mensagens do cadastro, de Completar cadastro e de Dados pessoais", () => {
+  const all = ["fullName", "document", "rg", "birthDate", "phone", "postalCode", "address"];
+  assert.deepEqual(profileForm.validateProfileForm({}, { fields: all }), {
+    fullName: "Informe nome e sobrenome.",
+    document: "CPF inválido.",
+    rg: "Informe o número do RG.",
+    birthDate: "Data inválida. Use DD/MM/AAAA.",
+    phone: "Telefone inválido.",
+    postalCode: "CEP inválido.",
+    address: "Informe o endereço.",
+  });
+  // Empresa: razão social e CNPJ, sem RG.
+  assert.deepEqual(profileForm.validateProfileForm({ fullName: "Papelaria" }, { fields: ["fullName", "document", "rg"], isCompany: true }), {
+    fullName: "Informe a razão social.",
+    document: "CNPJ inválido.",
+  });
+  const valid = {
+    fullName: "  Ana   Souza ",
+    document: "529.982.247-25",
+    rg: "12.345.678-9",
+    birthDate: "18/04/2012",
+    phone: "(11) 93333-4444",
+    postalCode: "01310-100",
+    address: "Av. Paulista, 1000",
+  };
+  assert.deepEqual(profileForm.validateProfileForm(valid, { fields: all }), {});
+  assert.deepEqual(profileForm.validateProfileForm({ ...valid, document: "11.222.333/0001-81" }, { fields: ["document"], isCompany: true }), {});
+  // Só os campos pedidos são conferidos (etapas do cadastro).
+  assert.deepEqual(profileForm.validateProfileForm({}, { fields: ["postalCode", "address"] }), { postalCode: "CEP inválido.", address: "Informe o endereço." });
+  // Dados pessoais: CEP opcional, mas conferido quando preenchido.
+  const personal = { fields: ["fullName", "phone", "postalCode"], optionalPostalCode: true };
+  assert.deepEqual(profileForm.validateProfileForm({ fullName: "Ana Souza", phone: "(11) 93333-4444", postalCode: "" }, personal), {});
+  assert.deepEqual(profileForm.validateProfileForm({ fullName: "Ana Souza", phone: "(11) 93333-4444", postalCode: "0131" }, personal), { postalCode: "CEP inválido." });
+  assert.equal(profileForm.validateProfileForm({ address: "Rua" }, { fields: ["address"] }).address, "Informe o endereço.");
+});
+
+test("telas de perfil usam a validação e o aceite de termos compartilhados", () => {
+  for (const file of ["src/screens/auth/RegisterScreen.tsx", "src/screens/auth/CompleteProfileScreen.tsx", "src/screens/account/PersonalDataScreen.tsx"]) {
+    const source = fs.readFileSync(path.join(projectRoot, file), "utf8");
+    assert.match(source, /validateProfileForm\(/, file);
+    assert.match(source, /useCepAutofill\(/, file);
+    assert.doesNotMatch(source, /Informe nome e sobrenome|CPF inválido|CEP inválido/, file);
+  }
+  for (const file of ["src/screens/auth/RegisterScreen.tsx", "src/screens/auth/CompleteProfileScreen.tsx"]) {
+    const source = fs.readFileSync(path.join(projectRoot, file), "utf8");
+    assert.match(source, /<TermsCheckbox /, file);
+    assert.doesNotMatch(source, /Li e aceito os Termos/, file);
+  }
+  for (const file of ["src/screens/needs/NeedDetailScreen.tsx", "src/screens/needs/NeedsScreen.tsx"]) {
+    const source = fs.readFileSync(path.join(projectRoot, file), "utf8");
+    assert.match(source, /useLoadOnce\(/, file);
+    assert.doesNotMatch(source, /eslint-disable/, file);
+  }
+});
+
+test("invariantes dos status: rótulos, transições, reserva de estoque e triagem", () => {
+  const requestStatuses = Object.keys(labels.requestStatusMeta);
+  const donationStatuses = Object.keys(labels.donationStatusMeta);
+  // Todo status tem rótulo e regra de transição, e vice-versa.
+  assert.deepEqual(Object.keys(rules.allowedRequestTransitions).sort(), [...requestStatuses].sort());
+  for (const meta of [...Object.values(labels.requestStatusMeta), ...Object.values(labels.donationStatusMeta)]) {
+    assert.ok(meta.label.trim().length > 0);
+    assert.ok(["brand", "trust", "amber", "rose", "purple", "neutral"].includes(meta.tone));
+  }
+  for (const [from, targets] of Object.entries(rules.allowedRequestTransitions)) {
+    assert.ok(!targets.includes(from), `${from} não transita para si mesmo`);
+    for (const to of targets) assert.ok(requestStatuses.includes(to), `${from} → ${to} usa status conhecido`);
+    // Encerrados não têm saída; abertos sempre têm.
+    assert.equal(targets.length === 0, !rules.isOpenRequest(from), from);
+    if (rules.isOpenRequest(from)) assert.ok(rules.canTransition(from, "cancelled") || rules.canTransition(from, "delivered"), from);
+  }
+  // Todo status é alcançável a partir de "em análise", sem voltar atrás.
+  const reached = new Set(["in_review"]);
+  for (const queue = ["in_review"]; queue.length; ) {
+    for (const to of rules.allowedRequestTransitions[queue.shift()]) if (!reached.has(to)) reached.add(to), queue.push(to);
+  }
+  assert.deepEqual([...reached].sort(), [...requestStatuses].sort());
+  assert.equal(rules.canTransition("approved", "in_review"), false);
+  // Reserva de estoque: pedidos aprovados e ainda abertos; entrega e cancelamento liberam.
+  assert.deepEqual(rules.requestStatusesHoldingStock, ["approved", "separating", "ready"]);
+  for (const status of requestStatuses) {
+    const holds = rules.requestStatusesHoldingStock.includes(status);
+    assert.equal(holds, rules.isOpenRequest(status) && status !== "in_review", status);
+  }
+  // Aguardando triagem: subconjunto dos status de doação, sinalizado em âmbar.
+  for (const status of rules.donationStatusesAwaitingTriage) {
+    assert.ok(donationStatuses.includes(status), status);
+    assert.equal(labels.donationStatusMeta[status].tone, "amber", status);
+  }
+  for (const status of ["approved", "rejected", "stocked"]) assert.equal(rules.isAwaitingTriage(status), false, status);
+  assert.equal(labels.donationStatusMeta.received.label, "Triagem pendente");
+});
+
+test("aviso de retirada mostra os itens reais do pedido", () => {
+  const camisas = [{ category: "camisa", size: "M", quantityRequested: 2, quantityApproved: 2 }];
+  assert.equal(requestPresentation.readyForPickupTitle(camisas), "2× Camisa pronta para retirada");
+  assert.equal(
+    requestPresentation.readyForPickupTitle([{ category: "agasalho", size: "M", quantityRequested: 1, quantityApproved: 0 }]),
+    "1× Agasalho pronto para retirada",
+  );
+  assert.equal(
+    requestPresentation.readyForPickupTitle([...camisas, { category: "kit", size: "Único", quantityRequested: 1, quantityApproved: 1 }]),
+    "Pedido pronto para retirada",
+  );
+});
+
+test("itens disponíveis descontam o estoque reservado por pedidos aprovados", () => {
+  const stock = [
+    { category: "camisa", quantity: 5 },
+    { category: "camisa", quantity: 3 },
+    { category: "calca", quantity: 1 },
+  ];
+  const item = (category, quantityApproved) => ({ category, size: "M", quantityRequested: quantityApproved, quantityApproved });
+  const requests = [
+    { id: "a", status: "approved", items: [item("camisa", 2)] },
+    { id: "b", status: "in_review", items: [item("camisa", 4)] },
+    { id: "c", status: "delivered", items: [item("camisa", 1)] },
+    { id: "d", status: "ready", items: [item("calca", 3)] },
+  ];
+  assert.deepEqual(rules.availableStockByCategory(stock, requests), { camisa: 6, calca: 0 });
+  assert.equal(rules.totalAvailableStock(stock, requests), 6);
+  assert.equal(rules.totalAvailableStock(stock, []), 9);
+});
+
+test("linha do tempo marca concluídas as etapas anteriores à atual", () => {
+  const timeline = rules.REQUEST_STEPS.map((label) => ({ label, at: label === "Pronto para retirada" ? "2026-12-01T10:00:00Z" : undefined }));
+  const done = (status, steps = timeline) => rules.requestTimelineSteps(steps, status).map((step) => step.done);
+  assert.deepEqual(done("ready"), [true, true, true, true, true, false]);
+  const empty = rules.REQUEST_STEPS.map((label) => ({ label }));
+  assert.deepEqual(done("in_review", empty), [true, false, false, false, false, false]);
+  assert.deepEqual(done("approved", empty), [true, true, false, false, false, false]);
+  assert.deepEqual(done("separating", empty), [true, true, true, false, false, false]);
+  assert.deepEqual(done("delivered", empty), [true, true, true, true, true, true]);
+  assert.deepEqual(done("cancelled", empty), [false, false, false, false, false, false]);
+});
+
+test("início do estudante mostra a situação real da matrícula", () => {
+  assert.equal(rules.enrollmentHomePrompt(null).title, "Valide sua matrícula");
+  assert.equal(rules.enrollmentHomePrompt({ status: "pending" }).title, "Matrícula em análise");
+  const recusada = rules.enrollmentHomePrompt({ status: "rejected", reviewNote: "Documento ilegível." });
+  assert.equal(recusada.title, "Matrícula recusada");
+  assert.match(recusada.detail, /Documento ilegível\./);
+  assert.match(recusada.detail, /reenviar/);
+  assert.equal(rules.enrollmentHomePrompt({ status: "verified" }), null);
+});
+
+test("geocodificação tenta sem o número e depois só bairro e cidade", () => {
+  assert.deepEqual(location.geocodeFallbackQueries("Rua X, 100, Mogi das Cruzes"), [
+    "Rua X, 100, Mogi das Cruzes",
+    "Rua X, Mogi das Cruzes",
+  ]);
+  // Sem cidade, nunca cai para só o bairro (casaria com qualquer cidade do país).
+  assert.deepEqual(location.geocodeFallbackQueries("Rua X 100, Centro, Brasil"), [
+    "Rua X 100, Centro, Brasil",
+    "Rua X, Centro, Brasil",
+  ]);
+  assert.deepEqual(location.geocodeFallbackQueries("Rua X, 100, Centro, Brasil"), [
+    "Rua X, 100, Centro, Brasil",
+    "Rua X, Centro, Brasil",
+  ]);
+  assert.deepEqual(location.geocodeFallbackQueries("Rua X, 100, Centro, Mogi das Cruzes, Brasil"), [
+    "Rua X, 100, Centro, Mogi das Cruzes, Brasil",
+    "Rua X, Centro, Mogi das Cruzes, Brasil",
+    "Centro, Mogi das Cruzes, Brasil",
+  ]);
+  assert.deepEqual(location.geocodeFallbackQueries("Rua das Flores, 08700-000, Brasil"), [
+    "Rua das Flores, 08700-000, Brasil",
+    "08700-000, Brasil",
+  ]);
+  assert.deepEqual(location.geocodeFallbackQueries("Escola Estadual Central, Brasil"), ["Escola Estadual Central, Brasil"]);
+  const web = fs.readFileSync(path.join(projectRoot, "src/services/locationService.ts"), "utf8");
+  const native = fs.readFileSync(path.join(projectRoot, "src/services/locationService.native.ts"), "utf8");
+  assert.match(web, /geocodeFallbackQueries\(query\)/);
+  for (const source of [web, native]) assert.doesNotMatch(source, /Confira os dados no seu perfil/);
+});
+
+test("edição de ponto só localiza de novo quando o endereço muda; selo Inativo único", () => {
+  const pointRegistration = require(path.join(compiledRoot, "src/domain/pointRegistration.js"));
+  const atual = { address: "Rua A, 10", district: "Centro" };
+  assert.equal(pointRegistration.pointAddressChanged(atual, { address: " rua a,  10 ", district: "centro" }), false);
+  assert.equal(pointRegistration.pointAddressChanged(atual, { address: "Rua A, 12", district: "Centro" }), true);
+  assert.equal(pointRegistration.pointAddressChanged(atual, { address: "Rua A, 10", district: "Vila Nova" }), true);
+  assert.deepEqual(pointVisibility.inactivePointBadge, { label: "Inativo", tone: "rose" });
+});
+
+test("equipe carrega atendimentos com limite e mensagem própria para ticket ausente", () => {
+  const queries = fs.readFileSync(path.join(projectRoot, "src/services/data/queries.ts"), "utf8");
+  assert.match(queries, /eq\("status", "open"\)[^\n]*\.limit\(TEAM_OPEN_TICKETS_LIMIT\)/);
+  assert.match(queries, /neq\("status", "open"\)[^\n]*\.limit\(TEAM_HISTORY_LIMIT\)/);
+  const account = fs.readFileSync(path.join(projectRoot, "src/store/accountActions.ts"), "utf8");
+  assert.match(account, /if \(!target\) throw new Error\("BUSINESS_RULE: Atendimento não encontrado/);
+});
+
+test("perfil admin: validações, pontos e atendimentos; voluntário mantém a operação", () => {
+  for (const route of ["reviews", "point-new", "point-edit", "support-tickets", "admin", "impact-map", "stock", "points"]) {
+    assert.equal(routes.canAccess(route, "admin"), true, `admin ${route}`);
+  }
+  for (const route of ["triage", "distribution", "delivery", "admin-stock", "request", "donate", "needs", "enrollment"]) {
+    assert.equal(routes.canAccess(route, "admin"), false, `admin ${route}`);
+  }
+  for (const route of ["reviews", "point-new", "point-edit", "support-tickets"]) {
+    assert.deepEqual(routes.routeRoles[route], ["admin"], route);
+    for (const role of ["student", "donor", "collector"]) {
+      assert.equal(routes.canAccess(route, role), false, `${role} ${route}`);
+    }
+  }
+  for (const route of ["triage", "distribution", "delivery", "admin-stock", "admin", "impact-map"]) {
+    assert.equal(routes.canAccess(route, "collector"), true, `collector ${route}`);
+  }
+  assert.equal(documents.ACCOUNT_DOCUMENTS.admin.length > 0, true);
+  assert.match(rules.inactiveAccountNotice("admin", "pending").body, /validações/);
+  assert.equal(rules.inactiveAccountNotice("admin", "active"), null);
+  assert.equal(seed.demoProfiles.admin.role, "admin");
+});
+
+test("servidor: papel admin valida, gerencia pontos e responde atendimentos (migration 20261201150000)", () => {
+  const read = (name) => fs.readFileSync(path.join(projectRoot, "supabase/migrations", name), "utf8");
+  const sql = read("20261201150000_admin_role.sql");
+  assert.match(sql, /^begin;/m);
+  assert.match(sql, /^commit;/m);
+  // Papel aceito no CHECK e helper no mesmo padrão de is_collector().
+  assert.match(sql, /add constraint profiles_role_check check \(role in \('student', 'donor', 'collector', 'admin'\)\)/);
+  assert.match(sql, /function public\.is_admin\(\) returns boolean[\s\S]*?security definer\s+set search_path = ''[\s\S]*?role = 'admin' and status = 'active'/);
+  assert.match(sql, /revoke execute on function public\.is_admin\(\) from public, anon;/);
+  assert.match(sql, /grant execute on function public\.is_admin\(\) to authenticated;/);
+  assert.match(sql, /role in \('student', 'donor', 'collector', 'admin'\)/);
+  // Promoção do primeiro admin só documentada em comentário, nunca executada.
+  assert.match(sql, /^--\s+update public\.profiles set role = 'admin', status = 'active' where email = /m);
+  assert.doesNotMatch(sql, /^\s*update public\.profiles set role = 'admin'/m);
+  // Funções de validação, pontos e atendimentos passam a exigir admin.
+  const gated = [
+    "list_pending_enrollments",
+    "list_pending_collectors",
+    "review_enrollment",
+    "review_collector",
+    "create_collection_point",
+    "update_collection_point",
+    "set_collection_point_active",
+    "answer_support_ticket",
+  ];
+  for (const name of gated) {
+    const body = sql.split(`create or replace function public.${name}(`)[1]?.split("end $$;")[0];
+    assert.ok(body, name);
+    assert.match(body, /if not public\.is_admin\(\) then\s+raise exception 'NOT_ALLOWED'/, name);
+    assert.doesNotMatch(body, /is_collector/, name);
+  }
+  assert.match(sql, /function public\.can_review_documents_of\(p_owner text\)[\s\S]*?select public\.is_admin\(\)\s+and p_owner is not null/);
+  assert.match(sql, /create policy "atendimentos da equipe" on public\.support_tickets\s+for select to authenticated\s+using \(\(select public\.is_admin\(\)\)\);/);
+  assert.match(sql, /is_active\s+or \(select public\.is_collector\(\)\)\s+or \(select public\.is_admin\(\)\)/);
+  // update_collection_point só avisa e audita quando algum campo mudou.
+  const update = sql.split("create or replace function public.update_collection_point(")[1].split("end $$;")[0];
+  assert.match(update, /is not distinct from[\s\S]*?then\s+return;\s+end if;\s+update public\.collection_points/);
+  assert.ok(update.indexOf("return;") < update.indexOf("public.notify("));
+  // Admin nunca nasce pelo cadastro: as versões mais recentes não aceitam 'admin'.
+  assert.doesNotMatch(sql, /function public\.(handle_new_user|claim_initial_role)\(/);
+  assert.match(read("20261201130000_validate_document.sql"), /if v_role not in \('student', 'donor', 'collector'\) then\s+v_role := null;/);
+  assert.match(read("20261106120000_harden_operational_security.sql"), /p_role not in \('student', 'donor', 'collector'\) then\s+raise exception 'BUSINESS_RULE: Perfil inválido\.'/);
+});
+
+// Decisão do PO: o papel técnico `collector` aparece para o usuário como "Voluntário".
+test("interface: papel collector é exibido como Voluntário", () => {
+  const labels = require(path.join(compiledRoot, "src/domain/labels.js"));
+  assert.equal(labels.roleLabels.collector.short, "Voluntário");
+  assert.equal(labels.roleLabels.collector.long, "Voluntário");
+  assert.equal(labels.roleLabels.collector.description, "Receba, organize e entregue doações");
+  assert.equal(labels.roleLabels.admin.long, "Administrador");
+  const notice = require(path.join(compiledRoot, "src/domain/requestRules.js")).inactiveAccountNotice("collector", "pending");
+  assert.doesNotMatch(notice.body, /coletor|distribuidor/i);
+});
+
+test("interface: nenhum texto visível em src/ chama o voluntário de coletor ou distribuidor", () => {
+  // Exceções justificadas (arquivo relativo a src/ -> trechos permitidos). Vazia: o termo some da interface.
+  const allowlist = {};
+  const found = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(ts|tsx)$/.test(entry.name)) scan(full);
+    }
+  };
+  const scan = (file) => {
+    const rel = path.relative(path.join(projectRoot, "src"), file).split(path.sep).join("/");
+    // Ignora comentários de bloco/linha; sobra código, literais e texto de JSX.
+    const code = fs.readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ""));
+    code.split(/\r?\n/).forEach((line, index) => {
+      const visible = line.replace(/^\s*\/\/.*$/, "").replace(/\s\/\/\s.*$/, "");
+      const hit = visible.match(/coletor(es)?|distribuidor(es)?/i);
+      if (hit && !(allowlist[rel] ?? []).some((allowed) => visible.includes(allowed))) {
+        found.push(`${rel}:${index + 1}: ${visible.trim()}`);
+      }
+    });
+  };
+  walk(path.join(projectRoot, "src"));
+  assert.deepEqual(found, []);
+});
+
+// Decisão do PO (2026-12-01): o administrador valida também o doador e pode pedir correção.
+test("validação de contas: doador nasce pendente e só doa depois de aprovado", () => {
+  const accountReview = require(path.join(compiledRoot, "src/domain/accountReview.js"));
+  assert.equal(accountReview.initialAccountStatus("donor"), "pending");
+  assert.equal(accountReview.initialAccountStatus("collector"), "pending");
+  assert.equal(accountReview.initialAccountStatus("student"), "active");
+  assert.equal(accountReview.canDonate("donor", "pending"), false);
+  assert.equal(accountReview.canDonate("donor", "blocked"), false);
+  assert.equal(accountReview.canDonate("donor", "active"), true);
+  assert.equal(accountReview.canDonate("student", "active"), false);
+  for (const route of ["donate", "donation-success", "needs", "need-detail", "need-success"]) {
+    assert.equal(routes.canAccess(route, "donor", "pending"), false, route);
+    assert.equal(routes.canAccess(route, "donor", "active"), true, route);
+  }
+  assert.equal(routes.canAccess("documents", "donor", "pending"), true);
+  assert.equal(routes.canAccess("dashboard", "donor", "pending"), true);
+  // Motivo: obrigatório (5 a 300) para recusar e pedir correção; aprovar não exige.
+  assert.equal(accountReview.accountReviewIssue("approve", ""), null);
+  for (const decision of ["reject", "request_changes"]) {
+    assert.match(accountReview.accountReviewIssue(decision, ""), /5 a 300/);
+    assert.match(accountReview.accountReviewIssue(decision, "  abc  "), /5 a 300/);
+    assert.match(accountReview.accountReviewIssue(decision, "x".repeat(301)), /5 a 300/);
+    assert.equal(accountReview.accountReviewIssue(decision, "Foto ilegível"), null);
+  }
+  // Correção pedida aparece só para conta pendente com nota.
+  assert.deepEqual(accountReview.accountCorrectionNotice("pending", " Envie o cartão CNPJ. "), {
+    title: "Correção solicitada",
+    body: "Envie o cartão CNPJ. Reenvie em Meus documentos.",
+  });
+  assert.equal(accountReview.accountCorrectionNotice("pending", "  "), null);
+  assert.equal(accountReview.accountCorrectionNotice("active", "nota antiga"), null);
+  // Contador e abas da tela Validações somam doadores e voluntários.
+  const reviews = seed.demoPendingReviews;
+  assert.equal(accountReview.pendingReviewCount(reviews), reviews.enrollments.length + reviews.accounts.length);
+  assert.ok(accountReview.pendingAccountsOf(reviews.accounts, "donor").length > 0);
+  assert.ok(accountReview.pendingAccountsOf(reviews.accounts, "collector").length > 0);
+  assert.equal(rules.pendingReviewCount, accountReview.pendingReviewCount);
+});
+
+test("servidor: doador pendente no cadastro e review_account do admin (migration 20261201160000)", () => {
+  const read = (name) => fs.readFileSync(path.join(projectRoot, "supabase/migrations", name), "utf8");
+  const sql = read("20261201160000_validate_donors_request_changes.sql");
+  assert.match(sql, /^begin;/m);
+  assert.match(sql, /^commit;/m);
+  const fn = (name) => sql.split(`create or replace function public.${name}(`)[1]?.split(/end \$\$;|^\$\$;/m)[0];
+  // Perfil guarda a nota e a data da revisão.
+  assert.match(sql, /add column if not exists review_note text check \(review_note is null or char_length\(review_note\) <= 300\)/);
+  assert.match(sql, /add column if not exists reviewed_at timestamptz/);
+  // Cadastro (e-mail e Google): doador e voluntário nascem pendentes; contas existentes não mudam.
+  const handle = fn("handle_new_user");
+  assert.ok(handle);
+  assert.match(handle, /security definer set search_path = ''/);
+  assert.match(handle, /case when v_role in \('collector', 'donor'\) then 'pending' else 'active' end/);
+  assert.match(handle, /if v_role not in \('student', 'donor', 'collector'\) then\s+v_role := null;/);
+  assert.match(handle, /not public\.is_valid_cpf_cnpj\(v_document\) then\s+v_document := null;/);
+  assert.match(fn("claim_initial_role"), /status = case when p_role in \('collector', 'donor'\) then 'pending' else 'active' end/);
+  const outsideFunctions = sql.replace(/\$\$[\s\S]*?\$\$/g, "");
+  assert.doesNotMatch(outsideFunctions, /update public\.profiles/i);
+  // Documentos do doador pendente ficam visíveis ao admin.
+  assert.match(fn("can_review_documents_of"), /select public\.is_admin\(\)[\s\S]*p\.role in \('collector', 'donor'\) and p\.status = 'pending'/);
+  // Lista e revisão de contas: só admin, search_path vazio, sem anon.
+  for (const name of ["list_pending_accounts", "review_account"]) {
+    const body = fn(name);
+    assert.ok(body, name);
+    assert.match(body, /security definer\s+set search_path = ''/, name);
+    assert.match(body, /if not public\.is_admin\(\) then\s+raise exception 'NOT_ALLOWED'/, name);
+  }
+  assert.match(sql, /revoke execute on function public\.list_pending_accounts\(\) from public, anon;/);
+  assert.match(sql, /grant execute on function public\.list_pending_accounts\(\) to authenticated;/);
+  assert.match(sql, /revoke execute on function public\.review_account\(uuid, text, text\) from public, anon;/);
+  assert.match(sql, /grant execute on function public\.review_account\(uuid, text, text\) to authenticated;/);
+  assert.match(fn("list_pending_accounts"), /p\.role in \('donor', 'collector'\) and p\.status = 'pending'/);
+  assert.match(fn("list_pending_accounts"), /o\.bucket_id = 'documents'/);
+  const review = fn("review_account");
+  assert.match(review, /p_decision not in \('approve', 'reject', 'request_changes'\)/);
+  assert.match(review, /p_decision in \('reject', 'request_changes'\)\s+and \(v_note is null or char_length\(v_note\) not between 5 and 300\)/);
+  assert.match(review, /p_profile_id is null or p_profile_id = auth\.uid\(\) then\s+raise exception 'NOT_ALLOWED'/);
+  assert.match(review, /not in \('donor', 'collector'\) or v_profile\.status <> 'pending'/);
+  assert.match(review, /set status = 'active'/);
+  assert.match(review, /set status = 'blocked'/);
+  assert.match(review, /'Correção solicitada: ' \|\| v_note \|\| ' Reenvie em Meus documentos\.'/);
+  assert.match(review, /'Cadastro aprovado'/);
+  assert.match(review, /perform public\.audit\('review_account'/);
+  // Compatibilidade: as RPCs antigas de voluntário não são removidas.
+  assert.doesNotMatch(sql, /drop function[^;]*(list_pending_collectors|review_collector)/);
 });

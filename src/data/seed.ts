@@ -62,6 +62,14 @@ export const demoProfiles: Record<UserRole, Profile> = {
     email: "roberta.souza@example.com",
     phone: "11900000003",
   },
+  admin: {
+    id: "demo-admin",
+    role: "admin",
+    status: "active",
+    fullName: "Helena Martins",
+    email: "helena.martins@example.com",
+    phone: "11900000004",
+  },
 };
 
 export const demoEnrollment: Enrollment = {
@@ -97,6 +105,7 @@ export const seedPoints: CollectionPoint[] = [
     latitude: -23.5489,
     longitude: -46.6388,
     imageKey: "pointA",
+    active: true,
   },
   {
     id: "pt-esperanca",
@@ -111,6 +120,7 @@ export const seedPoints: CollectionPoint[] = [
     latitude: -23.5505,
     longitude: -46.6333,
     imageKey: "pointB",
+    active: true,
   },
   {
     id: "pt-norte",
@@ -125,6 +135,7 @@ export const seedPoints: CollectionPoint[] = [
     latitude: -23.5,
     longitude: -46.62,
     imageKey: "pointC",
+    active: true,
   },
 ];
 
@@ -217,14 +228,25 @@ export const demoPendingReviews: PendingReviews = {
       files: ["demo/0-documento-com-foto.jpg", "demo/cadunico-1.jpg", "demo/matricula-1.jpg"],
     },
   ],
-  collectors: [
+  accounts: [
     {
       profileId: "col-demo-review-1",
+      role: "collector",
       fullName: "Lucas Pereira",
       email: "lucas.pereira@example.com",
       phone: "11900000004",
       createdAt: daysAgo(2),
       files: ["demo/0-documento-com-foto.jpg", "demo/1-cnh-categoria-b.jpg"],
+    },
+    {
+      profileId: "don-demo-review-1",
+      role: "donor",
+      fullName: "Malharia Boa Vista Ltda",
+      email: "contato@example.com",
+      phone: "11900000005",
+      donorKind: "company",
+      createdAt: daysAgo(1),
+      files: ["demo/0-cartao-cnpj.jpg"],
     },
   ],
 };

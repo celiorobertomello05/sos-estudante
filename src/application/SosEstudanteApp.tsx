@@ -12,7 +12,7 @@ import { canAccess, publicRoutes } from "../navigation/routes";
 import type { Route } from "../navigation/routes";
 import { AppStoreProvider, useApp } from "../store/AppStore";
 import { colors } from "../theme";
-import { AdminDashboardScreen, AdminStockScreen, ImpactMapScreen, PointFormScreen } from "../screens/admin/AdminScreens";
+import { AdminDashboardScreen, AdminStockScreen, ImpactMapScreen, PointFormScreen, SupportTicketsScreen } from "../screens/admin/AdminScreens";
 import { ReviewsScreen } from "../screens/admin/ReviewScreens";
 import {
   AboutScreen,
@@ -72,11 +72,13 @@ const screens: Record<Route["name"], () => ReactNode> = {
   admin: AdminDashboardScreen,
   "admin-stock": AdminStockScreen,
   "point-new": PointFormScreen,
+  "point-edit": PointFormScreen,
   needs: NeedsScreen,
   "need-detail": NeedDetailScreen,
   "need-success": NeedSuccessScreen,
   "impact-map": ImpactMapScreen,
   reviews: ReviewsScreen,
+  "support-tickets": SupportTicketsScreen,
 };
 
 /** Mostra a tela atual, protegendo rotas privadas e restritas por papel. */

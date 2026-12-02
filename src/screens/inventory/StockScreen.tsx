@@ -7,7 +7,7 @@ import Photo from "../../components/Photo";
 import Screen from "../../components/Screen";
 import { Chips, EmptyState, Field, Pill, Txt } from "../../components/ui";
 import { categoryLabels } from "../../domain/labels";
-import { RULES } from "../../domain/rules";
+import { RULES, totalAvailableStock } from "../../domain/rules";
 import { useNav } from "../../navigation/Navigator";
 import { useApp } from "../../store/AppStore";
 import { colors, spacing, tones } from "../../theme";
@@ -51,10 +51,11 @@ export function StockScreen() {
       />
       <LinearGradient colors={[colors.brand700, colors.brand500]} end={{ x: 1, y: 1 }} start={{ x: 0, y: 0 }} style={styles.total}>
         <Txt variant="small" color="rgba(255,255,255,0.85)">
-          Total em estoque
+          {isCollector ? "Total em estoque" : "Disponíveis para solicitação"}
         </Txt>
         <Txt variant="display" color={colors.white}>
-          {app.stock.reduce((sum, s) => sum + s.quantity, 0)} itens
+          {/* Estudante vê o saldo livre (sem o que já está reservado para pedidos aprovados). */}
+          {isCollector ? app.stock.reduce((sum, s) => sum + s.quantity, 0) : totalAvailableStock(app.stock, app.requests)} itens
         </Txt>
         {isCollector ? (
           <Txt variant="small" color="rgba(255,255,255,0.85)">

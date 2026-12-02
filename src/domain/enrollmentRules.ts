@@ -17,6 +17,27 @@ export function enrollmentEligibilityIssue(
   return null;
 }
 
+/** Aviso da matrícula no início do estudante; `null` quando já está validada. */
+export function enrollmentHomePrompt(
+  enrollment: { status: "pending" | "verified" | "rejected"; reviewNote?: string } | null | undefined,
+): { title: string; detail: string; tone: "amber" | "trust" | "rose" } | null {
+  if (!enrollment) {
+    return { title: "Valide sua matrícula", detail: "Necessário para solicitar uniformes e materiais", tone: "amber" };
+  }
+  if (enrollment.status === "pending") {
+    return { title: "Matrícula em análise", detail: "A equipe está conferindo seus documentos. Você será avisado do resultado.", tone: "trust" };
+  }
+  if (enrollment.status === "rejected") {
+    const reason = enrollment.reviewNote?.trim();
+    return {
+      title: "Matrícula recusada",
+      detail: reason ? `Motivo: ${reason} · Toque para reenviar.` : "Toque para reenviar os documentos.",
+      tone: "rose",
+    };
+  }
+  return null;
+}
+
 /** Tamanho máximo do motivo de recusa enviado ao estudante (igual ao servidor). */
 export const REVIEW_NOTE_MAX_LENGTH = 300;
 

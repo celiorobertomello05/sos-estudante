@@ -43,7 +43,12 @@ export function createLocationActions(core: StoreCore) {
     const cached = originCache[query];
     if (cached) return { ok: true, value: cached };
     setLocationStatus("loading");
-    const result = await geocodeAddress(query);
+    const result = await geocodeAddress(
+      query,
+      origin === "home"
+        ? "Não encontramos seu endereço no mapa. Confira os dados em Perfil › Dados pessoais."
+        : "Não encontramos sua escola no mapa. Confira o nome em Perfil › Escola e matrícula.",
+    );
     setLocationStatus(result.ok ? "granted" : result.reason);
     if (!result.ok) return { ok: false, error: result.message };
     setOriginCache((current) => ({ ...current, [query]: result.coordinates }));

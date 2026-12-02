@@ -5,9 +5,9 @@ import type { MyInterest, OpenNeed } from "../../domain/needs";
 import { PICKUP_CODE_MAX_ATTEMPTS } from "../../domain/rules";
 import { requireSupabase } from "../../lib/supabase";
 import { signedUrl } from "../storageService";
-import type { ProfileRow, EnrollmentRow, CollectionPointRow, StockItemRow, DonationRow, RequestRow, DeliveryRow, StockMovementRow, NotificationRow, SettingsRow, TicketRow, PickupCodeRow, PendingEnrollmentRow, PendingCollectorRow, OpenNeedRow, MyInterestRow } from "./rows";
+import type { ProfileRow, EnrollmentRow, CollectionPointRow, StockItemRow, DonationRow, RequestRow, DeliveryRow, StockMovementRow, NotificationRow, SettingsRow, TicketRow, PickupCodeRow, PendingEnrollmentRow, PendingAccountRow, OpenNeedRow, MyInterestRow } from "./rows";
 import { PROFILE_COLUMNS, ENROLLMENT_COLUMNS, POINT_COLUMNS, STOCK_COLUMNS, DONATION_COLUMNS, REQUEST_COLUMNS, DELIVERY_COLUMNS, MOVEMENT_COLUMNS, NOTIFICATION_COLUMNS, TICKET_COLUMNS, SETTINGS_COLUMNS } from "./columns";
-import { toProfile, toEnrollment, toPoint, toStock, toDonation, toRequest, toMovement, toNotification, toSettings } from "./mappers";
+import { toProfile, toEnrollment, toPoint, toStock, toDonation, toRequest, toMovement, toNotification, toSettings, toTicket } from "./mappers";
 import { unwrap } from "./client";
 
 export interface RemoteSnapshot {
@@ -71,6 +71,30 @@ async function loadTeamDonations() {
   return byNewest([...pending, ...done]);
 }
 
+/** Teto de atendimentos abertos carregados para a equipe (os mais antigos primeiro). */
+export const TEAM_OPEN_TICKETS_LIMIT = 200;
+
+/**
+ * Atendimentos para a equipe: os abertos (quem espera há mais tempo primeiro),
+ * os respondidos/encerrados mais recentes e os do próprio coletor.
+ */
+async function loadTeamTickets(userId: string) {
+  const db = requireSupabase();
+  const [open, done, own] = await Promise.all([
+    unwrap<TicketRow[]>(
+      db.from("support_tickets").select(TICKET_COLUMNS).eq("status", "open").order("created_at", { ascending: true }).limit(TEAM_OPEN_TICKETS_LIMIT),
+    ),
+    unwrap<TicketRow[]>(
+      db.from("support_tickets").select(TICKET_COLUMNS).neq("status", "open").order("created_at", { ascending: false }).limit(TEAM_HISTORY_LIMIT),
+    ),
+    unwrap<TicketRow[]>(
+      db.from("support_tickets").select(TICKET_COLUMNS).eq("user_id", userId).order("created_at", { ascending: false }).limit(TEAM_HISTORY_LIMIT),
+    ),
+  ]);
+  const unique = new Map([...open, ...done, ...own].map((row) => [row.id, row]));
+  return byNewest([...unique.values()]);
+}
+
 /** Carrega tudo que o usuário logado pode ver (o RLS filtra no servidor). */
 export async function loadSnapshot(userId: string): Promise<RemoteSnapshot> {
   const db = requireSupabase();
@@ -82,7 +106,8 @@ export async function loadSnapshot(userId: string): Promise<RemoteSnapshot> {
   if (profileRow.avatar_path) {
     profile.avatarUri = await signedUrl("avatars", profileRow.avatar_path).catch(() => undefined);
   }
-  const isCollector = profile.role === "collector";
+  // Painel e mapa de impacto: o admin consulta os mesmos dados da equipe (o RLS libera só leitura).
+  const isTeam = profile.role === "collector" || profile.role === "admin";
 
   const [enrollmentRows, points, stock, donations, requests, deliveries, movements, notifications, tickets, settings, codes] =
     await Promise.all([
@@ -90,21 +115,21 @@ export async function loadSnapshot(userId: string): Promise<RemoteSnapshot> {
         db.from("enrollments").select(ENROLLMENT_COLUMNS).eq("student_id", userId).order("created_at", { ascending: false }),
       ),
       unwrap<CollectionPointRow[]>(
-        db.from("collection_points").select(POINT_COLUMNS).eq("is_active", true).order("distance_km"),
+        db.from("collection_points").select(POINT_COLUMNS).order("distance_km"),
       ),
       unwrap<StockItemRow[]>(db.from("stock_items").select(STOCK_COLUMNS).order("category")),
-      isCollector ? loadTeamDonations() : unwrap<DonationRow[]>(
+      isTeam ? loadTeamDonations() : unwrap<DonationRow[]>(
         db.from("donations").select(DONATION_COLUMNS).order("created_at", { ascending: false }),
       ),
-      isCollector ? loadTeamRequests() : unwrap<RequestRow[]>(
+      isTeam ? loadTeamRequests() : unwrap<RequestRow[]>(
         db.from("requests").select(REQUEST_COLUMNS).order("created_at", { ascending: false }),
       ),
       unwrap<DeliveryRow[]>(
-        isCollector
+        isTeam
           ? db.from("deliveries").select(DELIVERY_COLUMNS).order("delivered_at", { ascending: false }).limit(TEAM_HISTORY_LIMIT)
           : db.from("deliveries").select(DELIVERY_COLUMNS),
       ),
-      isCollector
+      isTeam
         ? unwrap<StockMovementRow[]>(
             db.from("stock_movements").select(MOVEMENT_COLUMNS).order("created_at", { ascending: false }).limit(50),
           )
@@ -112,7 +137,7 @@ export async function loadSnapshot(userId: string): Promise<RemoteSnapshot> {
       unwrap<NotificationRow[]>(
         db.from("notifications").select(NOTIFICATION_COLUMNS).order("created_at", { ascending: false }).limit(50),
       ),
-      unwrap<TicketRow[]>(
+      profile.role === "admin" ? loadTeamTickets(userId) : unwrap<TicketRow[]>(
         db.from("support_tickets").select(TICKET_COLUMNS).order("created_at", { ascending: false }),
       ),
       unwrap<SettingsRow | null>(
@@ -144,7 +169,7 @@ export async function loadSnapshot(userId: string): Promise<RemoteSnapshot> {
     })),
     movements: movements.map(toMovement),
     notifications: notifications.map(toNotification),
-    tickets: tickets.map((t) => ({ id: t.id, protocol: t.protocol, subject: t.subject, message: t.message, createdAt: t.created_at })),
+    tickets: tickets.map(toTicket),
     settings: settings ? toSettings(settings) : null,
     pickupCodes: Object.fromEntries(codes.map((c) => [c.request_id, c.code])),
     lockedPickupCodes: codes.filter((c) => c.failed_attempts >= PICKUP_CODE_MAX_ATTEMPTS).map((c) => c.request_id),
@@ -152,12 +177,12 @@ export async function loadSnapshot(userId: string): Promise<RemoteSnapshot> {
 }
 
 
-/** Pendências de revisão da equipe. As RPCs recusam quem não é coletor ativo. */
+/** Pendências de validação. As RPCs recusam quem não é admin ativo. */
 export async function loadPendingReviews(): Promise<PendingReviews> {
   const db = requireSupabase();
-  const [enrollments, collectors] = await Promise.all([
+  const [enrollments, accounts] = await Promise.all([
     unwrap<PendingEnrollmentRow[]>(db.rpc("list_pending_enrollments")),
-    unwrap<PendingCollectorRow[]>(db.rpc("list_pending_collectors")),
+    unwrap<PendingAccountRow[]>(db.rpc("list_pending_accounts")),
   ]);
   return {
     enrollments: (enrollments ?? []).map((r) => ({
@@ -172,11 +197,14 @@ export async function loadPendingReviews(): Promise<PendingReviews> {
       cadUnicoPath: r.cadunico_document_path,
       files: r.student_files ?? [],
     })),
-    collectors: (collectors ?? []).map((r) => ({
+    accounts: (accounts ?? []).map((r) => ({
       profileId: r.profile_id,
+      role: r.role,
       fullName: r.full_name,
       email: r.email,
       phone: r.phone ?? undefined,
+      donorKind: r.donor_kind ?? undefined,
+      reviewNote: r.review_note ?? undefined,
       createdAt: r.created_at,
       files: r.files ?? [],
     })),

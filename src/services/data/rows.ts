@@ -15,6 +15,7 @@ export interface ProfileRow {
   postal_code: string | null;
   address: string | null;
   avatar_path: string | null;
+  review_note: string | null;
 }
 
 export interface EnrollmentRow {
@@ -43,6 +44,7 @@ export interface CollectionPointRow {
   latitude: number;
   longitude: number;
   image_key: ImageKey;
+  is_active: boolean;
 }
 
 export interface StockItemRow {
@@ -137,8 +139,12 @@ export interface SettingsRow {
 export interface TicketRow {
   id: string;
   protocol: string;
+  user_id: string;
   subject: string;
   message: string;
+  status: "open" | "answered" | "closed";
+  answer: string | null;
+  answered_at: string | null;
   created_at: string;
 }
 
@@ -170,11 +176,14 @@ export interface PendingEnrollmentRow {
   student_files: string[] | null;
 }
 
-export interface PendingCollectorRow {
+export interface PendingAccountRow {
   profile_id: string;
+  role: "donor" | "collector";
   full_name: string;
   email: string;
   phone: string | null;
+  donor_kind: DonorKind | null;
+  review_note: string | null;
   created_at: string;
   files: string[] | null;
 }

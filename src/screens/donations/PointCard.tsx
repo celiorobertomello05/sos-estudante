@@ -3,6 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import Photo from "../../components/Photo";
 import { Card, Pill, ProgressBar, Row, Txt } from "../../components/ui";
 import type { CollectionPoint } from "../../domain/models";
+import { inactivePointBadge } from "../../domain/pointVisibility";
 import { colors, spacing } from "../../theme";
 import { openUrlSafely } from "../../utils/links";
 import { styles } from "./styles";
@@ -18,8 +19,11 @@ function openDirections(point: CollectionPoint) {
   );
 }
 
-/** Cartão de um ponto de coleta, com distância (quando conhecida) e "Como chegar". */
-export function PointCard({ point, distanceKm }: { point: CollectionPoint; distanceKm?: number }) {
+/**
+ * Cartão de um ponto de coleta, com distância (quando conhecida) e "Como chegar".
+ * Para a equipe (`onEdit`), mostra o selo "Inativo" e o atalho "Editar".
+ */
+export function PointCard({ point, distanceKm, onEdit }: { point: CollectionPoint; distanceKm?: number; onEdit?: () => void }) {
   return (
     <Card padded={false}>
       <View style={{ gap: spacing.md, padding: spacing.lg }}>
@@ -31,7 +35,11 @@ export function PointCard({ point, distanceKm }: { point: CollectionPoint; dista
               {point.address} — {point.district}
             </Txt>
           </View>
-          <Pill label={point.openNow ? "Aberto" : "Fechado"} tone={point.openNow ? "brand" : "neutral"} />
+          {point.active ? (
+            <Pill label={point.openNow ? "Aberto" : "Fechado"} tone={point.openNow ? "brand" : "neutral"} />
+          ) : (
+            <Pill label={inactivePointBadge.label} tone={inactivePointBadge.tone} />
+          )}
         </Row>
         <Row gap={spacing.md}>
           {distanceKm !== undefined ? (
@@ -64,6 +72,14 @@ export function PointCard({ point, distanceKm }: { point: CollectionPoint; dista
             Como chegar
           </Txt>
         </Pressable>
+        {onEdit ? (
+          <Pressable accessibilityLabel={`Editar ${point.name}`} accessibilityRole="button" onPress={onEdit} style={styles.directions}>
+            <Ionicons color={colors.brand700} name="create-outline" size={16} />
+            <Txt variant="label" color={colors.brand700}>
+              Editar
+            </Txt>
+          </Pressable>
+        ) : null}
       </View>
     </Card>
   );
