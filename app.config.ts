@@ -12,6 +12,9 @@ const config: ExpoConfig = {
   assetBundlePatterns: ["**/*"],
   /** Projeto no EAS (build na nuvem). Não é segredo: identifica o projeto, não dá acesso. */
   extra: { eas: { projectId: "c0c730a0-6bad-4a20-85fa-71a221cbe4a5" } },
+  /** Atualização pelo ar (EAS Update): o app baixa o código novo sem precisar de novo APK. */
+  updates: { url: "https://u.expo.dev/c0c730a0-6bad-4a20-85fa-71a221cbe4a5" },
+  runtimeVersion: { policy: "appVersion" },
   plugins: [
     [
       "expo-splash-screen",
