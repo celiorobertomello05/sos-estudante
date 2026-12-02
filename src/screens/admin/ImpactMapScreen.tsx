@@ -41,11 +41,11 @@ export function ImpactMapScreen() {
 
   const pins = points
     .filter(() => layer === "all" || layer === "points")
-    .map((p) => ({ id: p.id, latitude: p.latitude, longitude: p.longitude, color: colors.brand700 }))
+    .map((p) => ({ id: p.id, name: p.name, latitude: p.latitude, longitude: p.longitude, color: colors.brand700 }))
     .concat(
       points
         .filter((p) => (layer === "all" || layer === "demand") && demandIds.has(p.id))
-        .map((p) => ({ id: `${p.id}-d`, latitude: p.latitude, longitude: p.longitude, color: colors.rose500 })),
+        .map((p) => ({ id: `${p.id}-d`, name: p.name, latitude: p.latitude, longitude: p.longitude, color: colors.rose500 })),
     );
 
   return (
