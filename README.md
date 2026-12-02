@@ -12,26 +12,45 @@ uniformes e materiais escolares"**, apresentado no **4º Summit UMC**
 
 ## Funcionalidades
 
-- **Três perfis:** estudante, doador e equipe/coletor, cada um com sua tela
-  inicial e permissões.
-- **Estudante:** valida a matrícula (com CadÚnico), solicita itens e acompanha o
+- **Quatro perfis:** aluno, doador, voluntário e administrador, cada um com sua
+  tela inicial e permissões. O perfil técnico `collector` aparece como
+  **Voluntário** no app; o administrador (`admin`) só nasce por promoção no
+  banco.
+- **Aluno:** valida a matrícula (com CadÚnico), escolhe roupas e materiais em
+  grade de 2 colunas, solicita itens (até 3 pedidos em andamento) e acompanha o
   pedido até a retirada com um código de 4 dígitos.
-- **Doador:** registra doações e agenda a entrega em pontos de coleta próximos
-  (mapa e localização); vê as necessidades abertas, de forma anônima, e
-  demonstra interesse em ajudar (US05).
-- **Equipe:** triagem de doações, controle de estoque, aprovação de pedidos,
-  validação de matrículas e coletores, cadastro de pontos de coleta e entrega
-  com foto e assinatura.
-- **Mapa e ajuda:** mapa dos pontos que abre ampliado ao toque, Central de ajuda
-  com orientações de LGPD, histórico de atividades e tela Sobre.
+- **Doador:** cadastro validado pelo administrador; registra doações e agenda a
+  entrega em pontos de coleta próximos; vê as necessidades abertas, de forma
+  anônima, e demonstra interesse em ajudar (US05).
+- **Voluntário:** triagem de doações, controle de estoque, aprovação e
+  separação de pedidos e entrega com código, foto e comprovante.
+- **Administrador:** valida matrículas de alunos e cadastros de doadores e
+  voluntários (aprovar, pedir correção ou recusar com motivo), cadastra pontos
+  de coleta, responde atendimentos e acompanha o painel e o mapa de impacto.
+- **Mapa e ajuda:** mapa real (OpenStreetMap) com os pontos de coleta, zoom e
+  marcadores em gota; Central de ajuda com orientações de LGPD, histórico de
+  atividades e tela Sobre.
 - **Conta:** login por e-mail ou Google (OAuth + PKCE), completar cadastro para
-  quem entra pelo Google, recuperação de senha por link, documentos privados.
+  quem entra pelo Google, recuperação de senha por link, documentos privados e
+  foto de perfil.
 - **Modo demonstração:** explora todos os fluxos sem banco de dados.
+
+## Aplicativo no ar
+
+| O quê | Onde |
+|---|---|
+| Versão web | https://sos-estudante-nine.vercel.app (deploy automático a cada push na `main`) |
+| Aplicativo Android (APK) | gerado pelo EAS Build, perfil `preview`; o link de download é passado pelo PO |
+| Quadro do projeto | [GitHub Projects: SOS Estudante - Kanban](https://github.com/users/celiorobertomello05/projects/3) |
+
+As contas de acesso (aluno, doador, voluntário e administrador) são criadas no
+banco e passadas pelo PO; **nenhuma senha fica no repositório**.
 
 ## Stack
 
 Expo SDK 58 · React Native 0.88 · React 19 · TypeScript estrito · Supabase
-(Postgres, Auth, Storage, RLS) · EAS Build · GitHub Actions.
+(Postgres, Auth, Storage, RLS) · EAS Build e EAS Update · Vercel (web) · GitHub
+Actions · Leaflet/OpenStreetMap.
 
 ## Destaques técnicos
 
@@ -43,7 +62,10 @@ Expo SDK 58 · React Native 0.88 · React 19 · TypeScript estrito · Supabase
 - **Camadas:** telas → store → services → lib. As telas nunca falam com o
   Supabase diretamente.
 - **Layout responsivo** com grade por largura útil e tokens de tema.
-- **CI:** tipos, lint, testes, export Android, `pnpm audit` e gitleaks.
+- **CI:** tipos, lint, testes, export Android, `pnpm audit`, gitleaks e CodeQL.
+- **Dependências:** alertas do Dependabot tratados com `overrides` do pnpm (ver
+  `package.json`); `cross-spawn` fica na linha 7, porque a 8 quebra o export
+  Android do Expo.
 
 ## Estrutura
 
@@ -108,13 +130,26 @@ o `.env.local`. Apague-as (ou atualize) e abra um terminal novo.
 ## Build (EAS)
 
 `eas.json` tem três perfis: `development` (dev client, com demonstração),
-`preview` (APK interno) e `production` (AAB). `preview` e `production` forçam
-`EXPO_PUBLIC_ENABLE_DEMO_MODE=false`. Cadastre a URL e a chave pública do
-Supabase como variáveis do projeto no EAS.
+`preview` (APK interno, canal `preview`) e `production` (AAB, canal
+`production`). `preview` e `production` forçam `EXPO_PUBLIC_ENABLE_DEMO_MODE=false`.
+A URL e a chave pública do Supabase ficam como variáveis do projeto no EAS
+(ambiente `preview`).
 
 ```
-npx eas-cli build --profile development --platform android
+npx eas-cli build --profile preview --platform android      # APK instalável
+npx eas-cli build --profile development --platform android  # dev client
 ```
+
+**Atualização pelo ar (EAS Update):** o app instalado a partir deste build
+recebe mudanças de código sem novo APK, com `npx eas-cli update --channel
+preview`. Mudou algo nativo (plugin, permissão, SDK)? Gere um APK novo.
+
+## Web (Vercel)
+
+O projeto `sos-estudante` na Vercel está ligado a este repositório: cada push
+na `main` gera o deploy de produção (`vercel.json`: `expo export --platform
+web`, saída `dist`, reescrita de rotas para `index.html`). As imagens usam Git
+LFS, então o projeto tem "Git LFS" ligado nas configurações.
 
 ## Comandos
 
@@ -130,6 +165,19 @@ pnpm run export:android
 Willian Oliveira dos Santos · Celio Roberto Cunha Mello Neto · Diego Victorio
 Benetti de Sousa · Gustavo Yuji Saiki · Hudson Alves dos Santos · Vanessa Gomes
 Albuquerque
+
+## Quem trabalhou em quê
+
+Distribuição registrada no quadro do projeto (detalhes e critérios de aceite em
+cada item):
+
+| Pessoa | Áreas |
+|---|---|
+| Celio ([@celiorobertomello05](https://github.com/celiorobertomello05)) | PO e liderança técnica; banco, RLS e funções; deploy (Vercel, EAS); segurança e dependências; perfil Administrador |
+| Willian ([@Willian-0liveira](https://github.com/Willian-0liveira)) | Backend e banco; validação de contas (doadores e voluntários); correção de acentos no servidor; revisão de segurança; builds |
+| Diego ([@DiegoBenetti14](https://github.com/DiegoBenetti14)) | Telas do aluno e do doador; papel Voluntário na interface; mapa e grade de itens; testes de ponta a ponta |
+| Gustavo ([@gustavosaiki](https://github.com/gustavosaiki)) | Cadastro e validação do aluno; solicitação de uniformes; estoque e fotos de perfil; testes de ponta a ponta |
+| Hudson ([@hudalves](https://github.com/hudalves)) | Apresentação, vídeo de demonstração e validação funcional com o PO |
 
 ## Licença
 
