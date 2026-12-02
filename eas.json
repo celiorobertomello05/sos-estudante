@@ -7,17 +7,30 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_ENABLE_DEMO_MODE": "true" }
+      "env": {
+        "EXPO_PUBLIC_ENABLE_DEMO_MODE": "true"
+      },
+      "channel": "development"
     },
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_ENABLE_DEMO_MODE": "false" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_ENABLE_DEMO_MODE": "false"
+      },
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
-      "android": { "buildType": "app-bundle" },
-      "env": { "EXPO_PUBLIC_ENABLE_DEMO_MODE": "false" }
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_ENABLE_DEMO_MODE": "false"
+      },
+      "channel": "production"
     }
   },
   "submit": {
