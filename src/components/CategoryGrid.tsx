@@ -20,7 +20,7 @@ export default function CategoryGrid({
   caption?: (category: ItemCategory) => string;
 }) {
   return (
-    <Grid gap={spacing.sm} minItemWidth={140}>
+    <Grid gap={spacing.sm} maxColumns={2} minItemWidth={100}>
       {categories.map((category) => {
         const active = category === value;
         return (

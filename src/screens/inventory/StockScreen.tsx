@@ -69,7 +69,7 @@ export function StockScreen() {
         )}
       </LinearGradient>
       {items.length === 0 ? <EmptyState body="Ajuste a busca ou o filtro." icon="cube-outline" title="Nada encontrado" /> : null}
-      <Grid minItemWidth={150}>
+      <Grid maxColumns={2} minItemWidth={100}>
         {items.map((item) => {
           const tone = stockTone(item);
           return (

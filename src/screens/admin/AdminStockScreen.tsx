@@ -142,7 +142,7 @@ export function AdminStockScreen() {
 
   return (
     <Screen tabs title="Gestão de estoque">
-      <Grid gap={spacing.sm} minItemWidth={140}>
+      <Grid gap={spacing.sm} maxColumns={2} minItemWidth={100}>
         {movementButtons.map((b) => (
           <Pressable accessibilityRole="button" key={b.type} onPress={() => setModal(b.type)} style={[styles.actionButton, { backgroundColor: tones[b.tone].bg, borderColor: tones[b.tone].border }]}>
             <Txt variant="label" color={tones[b.tone].fg}>
