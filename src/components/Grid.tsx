@@ -22,7 +22,7 @@ export default function Grid({
 }) {
   const [width, setWidth] = useState(0);
   const columns = gridColumns(width, minItemWidth, gap, maxColumns);
-  const itemStyle = width > 0 ? { width: gridItemWidth(width, columns, gap) } : { flexBasis: "45%" as const, flexGrow: 1 };
+  const itemStyle = width > 0 ? { width: Math.floor(gridItemWidth(width, columns, gap)) } : { flexBasis: "45%" as const, flexGrow: 1 };
 
   return (
     <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={{ flexDirection: "row", flexWrap: "wrap", gap }}>
