@@ -29,3 +29,5 @@ logs/
 
 # Supabase CLI (local)
 supabase/.temp/
+
+.vercel
