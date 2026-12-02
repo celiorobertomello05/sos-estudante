@@ -113,7 +113,7 @@ export function AdminDashboardScreen() {
       </Card>
 
       {allowed("triage") ? <ListRow detail={`${app.donations.filter((d) => isAwaitingTriage(d.status)).length} lotes aguardando`} icon="filter-outline" onPress={() => go({ name: "triage" })} title="Triagem" tone="amber" /> : null}
-      {allowed("reviews") ? <ListRow detail="Matrículas com CadÚnico e cadastros de voluntários" icon="shield-checkmark-outline" onPress={() => go({ name: "reviews" })} title="Validações" tone="purple" /> : null}
+      {allowed("reviews") ? <ListRow detail="Matrículas com CadÚnico e cadastros de voluntários e doadores" icon="shield-checkmark-outline" onPress={() => go({ name: "reviews" })} title="Validações" tone="purple" /> : null}
       {allowed("support-tickets") ? <ListRow detail={`${app.tickets.filter((t) => t.status === "open").length} aguardando resposta`} icon="chatbubbles-outline" onPress={() => go({ name: "support-tickets" })} title="Atendimentos" tone="trust" /> : null}
       {allowed("admin-stock") ? <ListRow detail="Entradas, saídas e transferências" icon="swap-horizontal-outline" onPress={() => go({ name: "admin-stock" })} title="Gestão de estoque" tone="brand" /> : null}
       {allowed("point-new") ? <ListRow detail="Cadastre novos locais de entrega e retirada" icon="add-circle-outline" onPress={() => go({ name: "point-new" })} title="Cadastrar ponto de coleta" tone="brand" /> : null}

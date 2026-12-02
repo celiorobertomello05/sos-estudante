@@ -156,7 +156,7 @@ function useAppStoreState() {
   const { registerMovement } = createStockActions(core);
   const { createPoint, updatePoint, setPointActive } = createPointActions(core);
   const { loadNeeds, expressInterest } = createNeedActions(core);
-  const { loadReviews, reviewEnrollment, reviewCollector, openReviewDocument } = createReviewActions(core);
+  const { loadReviews, reviewEnrollment, reviewAccount, openReviewDocument } = createReviewActions(core);
   const { openTicket, answerTicket, markAllRead, updateSettings, updateProfile, saveEnrollment } = createAccountActions(core);
   const { requestUserLocation, locateSearchOrigin, lookupPostalCode, canUseOrigin } = createLocationActions(core);
 
@@ -220,7 +220,7 @@ function useAppStoreState() {
     reviews,
     loadReviews,
     reviewEnrollment,
-    reviewCollector,
+    reviewAccount,
     openReviewDocument,
   };
 }

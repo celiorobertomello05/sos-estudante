@@ -1,9 +1,9 @@
-import { enrollmentReviewIssue } from "../domain/rules";
+import { accountReviewIssue, enrollmentReviewIssue, type AccountReviewDecision } from "../domain/rules";
 import * as api from "../services/dataService";
 import { signedUrl } from "../services/storageService";
 import type { StoreCore } from "./core";
 
-/** Revisão pela equipe: matrículas, coletores e documentos. */
+/** Validações do administrador: matrículas, contas (doadores e voluntários) e documentos. */
 export function createReviewActions(core: StoreCore) {
   const { reviews, setReviews, run, isDemo, ensureActiveAccount } = core;
 
@@ -30,15 +30,24 @@ export function createReviewActions(core: StoreCore) {
       setReviews({ ...reviews, enrollments: reviews.enrollments.filter((item) => item.enrollmentId !== enrollmentId) });
     });
 
-  const reviewCollector = (profileId: string, decision: "approve" | "reject") =>
+  /** Doador ou voluntário pendente: aprovar, recusar ou pedir correção (com motivo). */
+  const reviewAccount = (profileId: string, decision: AccountReviewDecision, note: string) =>
     run(async () => {
       ensureActiveAccount();
+      const target = reviews.accounts.find((item) => item.profileId === profileId);
+      if (!target) throw new Error("BUSINESS_RULE: Este cadastro já foi revisado.");
+      const issue = accountReviewIssue(decision, note);
+      if (issue) throw new Error(`BUSINESS_RULE: ${issue}`);
       if (!isDemo) {
-        await api.reviewCollector(profileId, decision);
+        await api.reviewAccount(profileId, decision, note.trim());
         setReviews(await api.loadPendingReviews());
         return;
       }
-      setReviews({ ...reviews, collectors: reviews.collectors.filter((item) => item.profileId !== profileId) });
+      const accounts =
+        decision === "request_changes"
+          ? reviews.accounts.map((item) => (item.profileId === profileId ? { ...item, reviewNote: note.trim() } : item))
+          : reviews.accounts.filter((item) => item.profileId !== profileId);
+      setReviews({ ...reviews, accounts });
     });
 
   /** Link temporário (1 hora) para a equipe abrir um documento em revisão. */
@@ -48,5 +57,5 @@ export function createReviewActions(core: StoreCore) {
       return signedUrl("documents", path);
     });
 
-  return { loadReviews, reviewEnrollment, reviewCollector, openReviewDocument };
+  return { loadReviews, reviewEnrollment, reviewAccount, openReviewDocument };
 }

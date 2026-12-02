@@ -2,7 +2,7 @@ import { Pressable, View } from "react-native";
 import Screen, { GlassButton, Hero, HeroStat } from "../../components/Screen";
 import { Avatar, ListRow, Notice, Row, Txt } from "../../components/ui";
 import type { UserRole } from "../../domain/models";
-import { enrollmentHomePrompt, inactiveAccountNotice } from "../../domain/rules";
+import { accountCorrectionNotice, enrollmentHomePrompt, inactiveAccountNotice, requiresAccountApproval } from "../../domain/rules";
 import { useNav } from "../../navigation/Navigator";
 import { useApp, useProfile } from "../../store/AppStore";
 import { colors, spacing } from "../../theme";
@@ -26,6 +26,7 @@ export default function DashboardScreen() {
   const profile = useProfile();
   const unread = app.settings.pushEnabled && app.notifications.some((n) => !n.read);
   const inactiveNotice = inactiveAccountNotice(profile.role, profile.status);
+  const correction = accountCorrectionNotice(profile.status, profile.reviewNote);
   const { subtitle, stats, shortcuts } = dashboardContent[profile.role](app);
   const RoleHome = roleHome[profile.role];
   const enrollmentPrompt = profile.role === "student" ? enrollmentHomePrompt(app.enrollment) : null;
@@ -67,6 +68,16 @@ export default function DashboardScreen() {
           icon={profile.status === "blocked" ? "lock-closed-outline" : "time-outline"}
           title={inactiveNotice.title}
           body={inactiveNotice.body}
+        />
+      ) : null}
+      {correction ? <Notice tone="rose" icon="create-outline" title={correction.title} body={correction.body} /> : null}
+      {profile.status === "pending" && requiresAccountApproval(profile.role) ? (
+        <ListRow
+          detail={correction ? "Reenvie o documento pedido pelo administrador" : "Confira os documentos enviados para a validação"}
+          icon="document-attach-outline"
+          onPress={() => go({ name: "documents" })}
+          title="Meus documentos"
+          tone="amber"
         />
       ) : null}
       {enrollmentPrompt ? (

@@ -2,7 +2,7 @@
 
 
 export const PROFILE_COLUMNS =
-  "id, role, status, full_name, email, phone, document, rg, birth_date, donor_kind, postal_code, address, avatar_path";
+  "id, role, status, full_name, email, phone, document, rg, birth_date, donor_kind, postal_code, address, avatar_path, review_note";
 export const ENROLLMENT_COLUMNS =
   "id, school_name, enrollment_number, grade, valid_until, status, is_active, created_at, cadunico_document_path, review_note";
 export const POINT_COLUMNS =

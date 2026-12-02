@@ -1,5 +1,5 @@
 import type { UserRole } from "../../domain/models";
-import { RULES, isAwaitingTriage, isOpenRequest, totalAvailableStock } from "../../domain/rules";
+import { RULES, isAwaitingTriage, isOpenRequest, pendingReviewCount, totalAvailableStock } from "../../domain/rules";
 import { activePoints } from "../../domain/pointVisibility";
 import type { AppStore } from "../../store/AppStore";
 import type { Shortcut } from "./Shortcuts";
@@ -29,7 +29,7 @@ export const dashboardContent: Record<UserRole, (app: AppStore) => DashboardCont
     ],
   }),
   donor: (app) => ({
-    subtitle: "Obrigado por apoiar estudantes da sua região",
+    subtitle: app.profile?.status === "pending" ? "Conta de doador aguardando validação" : "Obrigado por apoiar estudantes da sua região",
     stats: [
       [app.donations.reduce((sum, d) => sum + (d.status === "stocked" || d.status === "approved" ? d.quantity : 0), 0), "Itens doados"],
       [app.donations.filter((d) => d.status === "scheduled").length, "Agendadas"],
@@ -57,7 +57,7 @@ export const dashboardContent: Record<UserRole, (app: AppStore) => DashboardCont
   admin: (app) => ({
     subtitle: "Administração · validações, pontos e atendimentos",
     stats: [
-      [app.reviews.enrollments.length + app.reviews.collectors.length, "Validações"],
+      [pendingReviewCount(app.reviews), "Validações"],
       [app.tickets.filter((t) => t.status === "open").length, "Atendimentos"],
       [activePoints(app.points).length, "Pontos ativos"],
     ],

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import Grid from "../../components/Grid";
 import { ListRow, Pill, SectionTitle } from "../../components/ui";
 import { activePoints } from "../../domain/pointVisibility";
+import { pendingReviewCount } from "../../domain/rules";
 import { useNav } from "../../navigation/Navigator";
 import { useApp } from "../../store/AppStore";
 import { spacing } from "../../theme";
@@ -19,7 +20,7 @@ export function AdminHome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isActive]);
 
-  const pendingReviews = app.reviews.enrollments.length + app.reviews.collectors.length;
+  const pendingReviews = pendingReviewCount(app.reviews);
   const openTickets = app.tickets.filter((t) => t.status === "open").length;
   const active = activePoints(app.points).length;
   const inactive = app.points.length - active;
@@ -28,7 +29,7 @@ export function AdminHome() {
     <>
       <SectionTitle>Administração</SectionTitle>
       <ListRow
-        detail="Matrículas com CadÚnico e cadastros de voluntários"
+        detail="Matrículas com CadÚnico e cadastros de voluntários e doadores"
         icon="shield-checkmark-outline"
         onPress={() => go({ name: "reviews" })}
         title="Validações"

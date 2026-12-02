@@ -5,7 +5,7 @@ import type { MyInterest, OpenNeed } from "../../domain/needs";
 import { PICKUP_CODE_MAX_ATTEMPTS } from "../../domain/rules";
 import { requireSupabase } from "../../lib/supabase";
 import { signedUrl } from "../storageService";
-import type { ProfileRow, EnrollmentRow, CollectionPointRow, StockItemRow, DonationRow, RequestRow, DeliveryRow, StockMovementRow, NotificationRow, SettingsRow, TicketRow, PickupCodeRow, PendingEnrollmentRow, PendingCollectorRow, OpenNeedRow, MyInterestRow } from "./rows";
+import type { ProfileRow, EnrollmentRow, CollectionPointRow, StockItemRow, DonationRow, RequestRow, DeliveryRow, StockMovementRow, NotificationRow, SettingsRow, TicketRow, PickupCodeRow, PendingEnrollmentRow, PendingAccountRow, OpenNeedRow, MyInterestRow } from "./rows";
 import { PROFILE_COLUMNS, ENROLLMENT_COLUMNS, POINT_COLUMNS, STOCK_COLUMNS, DONATION_COLUMNS, REQUEST_COLUMNS, DELIVERY_COLUMNS, MOVEMENT_COLUMNS, NOTIFICATION_COLUMNS, TICKET_COLUMNS, SETTINGS_COLUMNS } from "./columns";
 import { toProfile, toEnrollment, toPoint, toStock, toDonation, toRequest, toMovement, toNotification, toSettings, toTicket } from "./mappers";
 import { unwrap } from "./client";
@@ -180,9 +180,9 @@ export async function loadSnapshot(userId: string): Promise<RemoteSnapshot> {
 /** Pendências de validação. As RPCs recusam quem não é admin ativo. */
 export async function loadPendingReviews(): Promise<PendingReviews> {
   const db = requireSupabase();
-  const [enrollments, collectors] = await Promise.all([
+  const [enrollments, accounts] = await Promise.all([
     unwrap<PendingEnrollmentRow[]>(db.rpc("list_pending_enrollments")),
-    unwrap<PendingCollectorRow[]>(db.rpc("list_pending_collectors")),
+    unwrap<PendingAccountRow[]>(db.rpc("list_pending_accounts")),
   ]);
   return {
     enrollments: (enrollments ?? []).map((r) => ({
@@ -197,11 +197,14 @@ export async function loadPendingReviews(): Promise<PendingReviews> {
       cadUnicoPath: r.cadunico_document_path,
       files: r.student_files ?? [],
     })),
-    collectors: (collectors ?? []).map((r) => ({
+    accounts: (accounts ?? []).map((r) => ({
       profileId: r.profile_id,
+      role: r.role,
       fullName: r.full_name,
       email: r.email,
       phone: r.phone ?? undefined,
+      donorKind: r.donor_kind ?? undefined,
+      reviewNote: r.review_note ?? undefined,
       createdAt: r.created_at,
       files: r.files ?? [],
     })),

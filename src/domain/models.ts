@@ -39,6 +39,8 @@ export interface Profile {
   postalCode?: string;
   address?: string;
   avatarUri?: string;
+  /** Correção pedida pelo administrador enquanto a conta está pendente. */
+  reviewNote?: string;
 }
 
 export interface Enrollment {
@@ -71,19 +73,23 @@ export interface PendingEnrollmentReview {
   files: string[];
 }
 
-/** Cadastro de coletor aguardando aprovação pela equipe. */
-export interface PendingCollectorReview {
+/** Cadastro de doador ou voluntário aguardando validação do administrador. */
+export interface PendingAccountReview {
   profileId: string;
+  role: "donor" | "collector";
   fullName: string;
   email: string;
   phone?: string;
+  donorKind?: DonorKind;
+  /** Correção já pedida a esta conta (se houver). */
+  reviewNote?: string;
   createdAt: string;
   files: string[];
 }
 
 export interface PendingReviews {
   enrollments: PendingEnrollmentReview[];
-  collectors: PendingCollectorReview[];
+  accounts: PendingAccountReview[];
 }
 
 export interface EnrollmentSubmission extends Enrollment {

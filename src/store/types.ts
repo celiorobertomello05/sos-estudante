@@ -55,7 +55,7 @@ export const emptyData: DataState = {
   lockedPickupCodes: [],
 };
 
-export const emptyReviews: PendingReviews = { enrollments: [], collectors: [] };
+export const emptyReviews: PendingReviews = { enrollments: [], accounts: [] };
 
 export interface Result<T = void> {
   ok: boolean;

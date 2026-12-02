@@ -1,5 +1,6 @@
 /** Escritas: sempre por RPC, que valida papel, status e regras no servidor. */
 import type { DonorKind, Enrollment, ItemCategory, ItemCondition, MovementType, RequestItem, RequestStatus, UserSettings } from "../../domain/models";
+import type { AccountReviewDecision } from "../../domain/accountReview";
 import { requireSupabase } from "../../lib/supabase";
 import type { DonationRow, IdRow, ProtocolRow } from "./rows";
 import { toDonation } from "./mappers";
@@ -186,8 +187,14 @@ export async function reviewEnrollment(enrollmentId: string, decision: "verify" 
   );
 }
 
-export async function reviewCollector(profileId: string, decision: "approve" | "reject") {
-  await unwrap(requireSupabase().rpc("review_collector", { p_profile_id: profileId, p_decision: decision }));
+export async function reviewAccount(profileId: string, decision: AccountReviewDecision, note: string) {
+  await unwrap(
+    requireSupabase().rpc("review_account", {
+      p_profile_id: profileId,
+      p_decision: decision,
+      p_note: note || null,
+    }),
+  );
 }
 
 export async function createCollectionPoint(input: {

@@ -15,6 +15,7 @@ export interface ProfileRow {
   postal_code: string | null;
   address: string | null;
   avatar_path: string | null;
+  review_note: string | null;
 }
 
 export interface EnrollmentRow {
@@ -175,11 +176,14 @@ export interface PendingEnrollmentRow {
   student_files: string[] | null;
 }
 
-export interface PendingCollectorRow {
+export interface PendingAccountRow {
   profile_id: string;
+  role: "donor" | "collector";
   full_name: string;
   email: string;
   phone: string | null;
+  donor_kind: DonorKind | null;
+  review_note: string | null;
   created_at: string;
   files: string[] | null;
 }

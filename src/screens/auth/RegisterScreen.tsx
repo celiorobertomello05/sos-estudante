@@ -186,7 +186,15 @@ export function RegisterScreen() {
             body="Envie imagens legíveis. Os arquivos ficam em armazenamento privado e são usados apenas para validar o cadastro."
           />
           {role === "collector" ? (
-            <Notice tone="amber" icon="time-outline" title="Aprovação da equipe" body="Contas de voluntário ficam pendentes até a validação da instituição." />
+            <Notice tone="amber" icon="time-outline" title="Aprovação do administrador" body="Contas de voluntário ficam pendentes até a validação do administrador." />
+          ) : null}
+          {role === "donor" ? (
+            <Notice
+              tone="amber"
+              icon="time-outline"
+              title="Aprovação do administrador"
+              body="Contas de doador ficam pendentes até o administrador validar os dados e documentos. Depois disso, as doações são liberadas."
+            />
           ) : null}
           {role === "student" ? (
             <Notice

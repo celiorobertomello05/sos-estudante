@@ -31,6 +31,7 @@ const pureModules = [
   "src/domain/support.ts",
   "src/domain/pointVisibility.ts",
   "src/domain/profileForm.ts",
+  "src/domain/accountReview.ts",
   "src/data/seed.ts",
   "src/utils/validation.ts",
   "src/utils/format.ts",
@@ -1787,4 +1788,91 @@ test("interface: nenhum texto visível em src/ chama o voluntário de coletor ou
   };
   walk(path.join(projectRoot, "src"));
   assert.deepEqual(found, []);
+});
+
+// Decisão do PO (2026-12-01): o administrador valida também o doador e pode pedir correção.
+test("validação de contas: doador nasce pendente e só doa depois de aprovado", () => {
+  const accountReview = require(path.join(compiledRoot, "src/domain/accountReview.js"));
+  assert.equal(accountReview.initialAccountStatus("donor"), "pending");
+  assert.equal(accountReview.initialAccountStatus("collector"), "pending");
+  assert.equal(accountReview.initialAccountStatus("student"), "active");
+  assert.equal(accountReview.canDonate("donor", "pending"), false);
+  assert.equal(accountReview.canDonate("donor", "blocked"), false);
+  assert.equal(accountReview.canDonate("donor", "active"), true);
+  assert.equal(accountReview.canDonate("student", "active"), false);
+  for (const route of ["donate", "donation-success", "needs", "need-detail", "need-success"]) {
+    assert.equal(routes.canAccess(route, "donor", "pending"), false, route);
+    assert.equal(routes.canAccess(route, "donor", "active"), true, route);
+  }
+  assert.equal(routes.canAccess("documents", "donor", "pending"), true);
+  assert.equal(routes.canAccess("dashboard", "donor", "pending"), true);
+  // Motivo: obrigatório (5 a 300) para recusar e pedir correção; aprovar não exige.
+  assert.equal(accountReview.accountReviewIssue("approve", ""), null);
+  for (const decision of ["reject", "request_changes"]) {
+    assert.match(accountReview.accountReviewIssue(decision, ""), /5 a 300/);
+    assert.match(accountReview.accountReviewIssue(decision, "  abc  "), /5 a 300/);
+    assert.match(accountReview.accountReviewIssue(decision, "x".repeat(301)), /5 a 300/);
+    assert.equal(accountReview.accountReviewIssue(decision, "Foto ilegível"), null);
+  }
+  // Correção pedida aparece só para conta pendente com nota.
+  assert.deepEqual(accountReview.accountCorrectionNotice("pending", " Envie o cartão CNPJ. "), {
+    title: "Correção solicitada",
+    body: "Envie o cartão CNPJ. Reenvie em Meus documentos.",
+  });
+  assert.equal(accountReview.accountCorrectionNotice("pending", "  "), null);
+  assert.equal(accountReview.accountCorrectionNotice("active", "nota antiga"), null);
+  // Contador e abas da tela Validações somam doadores e voluntários.
+  const reviews = seed.demoPendingReviews;
+  assert.equal(accountReview.pendingReviewCount(reviews), reviews.enrollments.length + reviews.accounts.length);
+  assert.ok(accountReview.pendingAccountsOf(reviews.accounts, "donor").length > 0);
+  assert.ok(accountReview.pendingAccountsOf(reviews.accounts, "collector").length > 0);
+  assert.equal(rules.pendingReviewCount, accountReview.pendingReviewCount);
+});
+
+test("servidor: doador pendente no cadastro e review_account do admin (migration 20261201160000)", () => {
+  const read = (name) => fs.readFileSync(path.join(projectRoot, "supabase/migrations", name), "utf8");
+  const sql = read("20261201160000_validate_donors_request_changes.sql");
+  assert.match(sql, /^begin;/m);
+  assert.match(sql, /^commit;/m);
+  const fn = (name) => sql.split(`create or replace function public.${name}(`)[1]?.split(/end \$\$;|^\$\$;/m)[0];
+  // Perfil guarda a nota e a data da revisão.
+  assert.match(sql, /add column if not exists review_note text check \(review_note is null or char_length\(review_note\) <= 300\)/);
+  assert.match(sql, /add column if not exists reviewed_at timestamptz/);
+  // Cadastro (e-mail e Google): doador e voluntário nascem pendentes; contas existentes não mudam.
+  const handle = fn("handle_new_user");
+  assert.ok(handle);
+  assert.match(handle, /security definer set search_path = ''/);
+  assert.match(handle, /case when v_role in \('collector', 'donor'\) then 'pending' else 'active' end/);
+  assert.match(handle, /if v_role not in \('student', 'donor', 'collector'\) then\s+v_role := null;/);
+  assert.match(handle, /not public\.is_valid_cpf_cnpj\(v_document\) then\s+v_document := null;/);
+  assert.match(fn("claim_initial_role"), /status = case when p_role in \('collector', 'donor'\) then 'pending' else 'active' end/);
+  const outsideFunctions = sql.replace(/\$\$[\s\S]*?\$\$/g, "");
+  assert.doesNotMatch(outsideFunctions, /update public\.profiles/i);
+  // Documentos do doador pendente ficam visíveis ao admin.
+  assert.match(fn("can_review_documents_of"), /select public\.is_admin\(\)[\s\S]*p\.role in \('collector', 'donor'\) and p\.status = 'pending'/);
+  // Lista e revisão de contas: só admin, search_path vazio, sem anon.
+  for (const name of ["list_pending_accounts", "review_account"]) {
+    const body = fn(name);
+    assert.ok(body, name);
+    assert.match(body, /security definer\s+set search_path = ''/, name);
+    assert.match(body, /if not public\.is_admin\(\) then\s+raise exception 'NOT_ALLOWED'/, name);
+  }
+  assert.match(sql, /revoke execute on function public\.list_pending_accounts\(\) from public, anon;/);
+  assert.match(sql, /grant execute on function public\.list_pending_accounts\(\) to authenticated;/);
+  assert.match(sql, /revoke execute on function public\.review_account\(uuid, text, text\) from public, anon;/);
+  assert.match(sql, /grant execute on function public\.review_account\(uuid, text, text\) to authenticated;/);
+  assert.match(fn("list_pending_accounts"), /p\.role in \('donor', 'collector'\) and p\.status = 'pending'/);
+  assert.match(fn("list_pending_accounts"), /o\.bucket_id = 'documents'/);
+  const review = fn("review_account");
+  assert.match(review, /p_decision not in \('approve', 'reject', 'request_changes'\)/);
+  assert.match(review, /p_decision in \('reject', 'request_changes'\)\s+and \(v_note is null or char_length\(v_note\) not between 5 and 300\)/);
+  assert.match(review, /p_profile_id is null or p_profile_id = auth\.uid\(\) then\s+raise exception 'NOT_ALLOWED'/);
+  assert.match(review, /not in \('donor', 'collector'\) or v_profile\.status <> 'pending'/);
+  assert.match(review, /set status = 'active'/);
+  assert.match(review, /set status = 'blocked'/);
+  assert.match(review, /'Correção solicitada: ' \|\| v_note \|\| ' Reenvie em Meus documentos\.'/);
+  assert.match(review, /'Cadastro aprovado'/);
+  assert.match(review, /perform public\.audit\('review_account'/);
+  // Compatibilidade: as RPCs antigas de voluntário não são removidas.
+  assert.doesNotMatch(sql, /drop function[^;]*(list_pending_collectors|review_collector)/);
 });

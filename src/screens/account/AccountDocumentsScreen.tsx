@@ -4,6 +4,7 @@ import Screen from "../../components/Screen";
 import { Card, ListRow, Notice, Txt } from "../../components/ui";
 import { ACCOUNT_DOCUMENTS } from "../../domain/documents";
 import type { AccountDocumentKey } from "../../domain/documents";
+import { accountCorrectionNotice, requiresAccountApproval } from "../../domain/rules";
 import { useNav } from "../../navigation/Navigator";
 import { useApp } from "../../store/AppStore";
 import { chooseImage } from "../../utils/media";
@@ -40,6 +41,7 @@ export function AccountDocumentsScreen() {
       if (!result.ok) Alert.alert("Não foi possível enviar", result.error);
     });
 
+  const correction = app.profile ? accountCorrectionNotice(app.profile.status, app.profile.reviewNote) : null;
   const missing = ACCOUNT_DOCUMENTS[role].filter((document) => !app.accountDocuments.includes(document.key));
 
   return (
@@ -49,9 +51,10 @@ export function AccountDocumentsScreen() {
         title="Armazenamento privado"
         body="Só você e, enquanto houver validação pendente, a equipe da instituição acessam estes arquivos."
       />
-      {role === "collector" && app.profile?.status === "pending" ? (
-        <Notice tone="amber" icon="time-outline" title="Cadastro em análise" body="A equipe aprova o cadastro depois de conferir os documentos abaixo." />
+      {requiresAccountApproval(role) && app.profile?.status === "pending" ? (
+        <Notice tone="amber" icon="time-outline" title="Cadastro em análise" body="O administrador aprova o cadastro depois de conferir os documentos abaixo." />
       ) : null}
+      {correction ? <Notice tone="rose" icon="create-outline" title={correction.title} body={correction.body} /> : null}
       {error ? <Notice icon="alert-circle-outline" title="Não foi possível carregar" body={error} tone="rose" /> : null}
       {!loading && !error && missing.length === 0 ? <Notice tone="brand" icon="checkmark-circle-outline" title="Documentos enviados" /> : null}
       <Card>

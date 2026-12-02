@@ -228,14 +228,25 @@ export const demoPendingReviews: PendingReviews = {
       files: ["demo/0-documento-com-foto.jpg", "demo/cadunico-1.jpg", "demo/matricula-1.jpg"],
     },
   ],
-  collectors: [
+  accounts: [
     {
       profileId: "col-demo-review-1",
+      role: "collector",
       fullName: "Lucas Pereira",
       email: "lucas.pereira@example.com",
       phone: "11900000004",
       createdAt: daysAgo(2),
       files: ["demo/0-documento-com-foto.jpg", "demo/1-cnh-categoria-b.jpg"],
+    },
+    {
+      profileId: "don-demo-review-1",
+      role: "donor",
+      fullName: "Malharia Boa Vista Ltda",
+      email: "contato@example.com",
+      phone: "11900000005",
+      donorKind: "company",
+      createdAt: daysAgo(1),
+      files: ["demo/0-cartao-cnpj.jpg"],
     },
   ],
 };

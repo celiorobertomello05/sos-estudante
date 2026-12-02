@@ -18,6 +18,7 @@ export const toProfile = (r: ProfileRow & { role: Profile["role"] }): Profile =>
   donorKind: r.donor_kind ?? undefined,
   postalCode: r.postal_code ?? undefined,
   address: r.address ?? undefined,
+  reviewNote: r.review_note ?? undefined,
 });
 
 export const toEnrollment = (r: EnrollmentRow): EnrollmentSubmission => ({
